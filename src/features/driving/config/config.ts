@@ -37,6 +37,7 @@ export const parseConfig = (
     turnSignals: read("turnSignals"),
     trafficLights: read("trafficLights"),
     traffic: read("traffic"),
+    highway: read("highway"),
     rookies: read("rookies"),
     normals: read("normals"),
     skilled: read("skilled"),

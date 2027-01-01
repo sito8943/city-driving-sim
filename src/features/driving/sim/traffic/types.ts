@@ -11,11 +11,12 @@ export type Turn = (typeof Turn)[keyof typeof Turn];
 export type Lane = {
   kind: "lane";
   path: Path;
+  limitKmh: number;
   /** Junction at its end */
   approach: Approach;
   junction: Junction;
-  /** Pedestrian crossings at both ends */
-  crossings: { start: Crossing; end: Crossing };
+  /** Pedestrian crossings at both ends. None where the highway comes in */
+  crossings: { start: Crossing | undefined; end: Crossing };
   ways: Way[];
 };
 
@@ -25,7 +26,7 @@ export type Way = {
   path: Path;
   turn: Turn;
   from: Lane;
-  to: Lane;
+  to: Lane | Strip;
   /** Of the turn, or infinite when it goes straight (m) */
   radius: number;
   /** Who lets others pass: lower goes first */
@@ -34,11 +35,44 @@ export type Way = {
   conflicts: Set<Way>;
 };
 
+/** Lane of a stretch of highway. No junctions, but lanes begin and end */
+export type Strip = {
+  kind: "strip";
+  path: Path;
+  limitKmh: number;
+  /** Tightest bend (m) */
+  radius: number;
+  /** Only where it leaves the city */
+  crossings: { start: Crossing | undefined };
+  /** Where it goes on. Without it the lane ends, and drivers must leave it */
+  onward: Strip | Lane | undefined;
+  /** Where most cars come from */
+  before: Strip | undefined;
+  /** Lanes beside, in the same direction */
+  left: Strip | undefined;
+  right: Strip | undefined;
+  /** To get in or out */
+  slip: boolean;
+  ramp: boolean;
+  /** From its start to where the lane is wide enough for a car (m) */
+  opens: number;
+  /**
+   * Road from its end to where the lane ends, or Infinity. Negative when it
+   * gets too narrow before its end (m)
+   */
+  rest: number;
+  /** It ends up in the city, without any choice */
+  toCity: boolean;
+};
+
+export type Road = Lane | Way | Strip;
+
 export type Junction = { lanes: Lane[]; ways: Way[] };
 
 /** What drivers need to know about somebody else's car */
 export type RoadUser = {
   x: number;
+  y: number;
   z: number;
   /** Direction of the nose, unit vector */
   heading: { x: number; z: number };

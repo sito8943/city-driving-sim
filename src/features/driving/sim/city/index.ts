@@ -21,6 +21,7 @@ export type {
   Axis,
   Building,
   LimitSign,
+  Outline,
   Post,
   Street,
 } from "./types";

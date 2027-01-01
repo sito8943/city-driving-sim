@@ -4,6 +4,9 @@
 
 ### Features
 
+- Highway, joined to the city without loading: a ring around it, and a straight of 3 km at 120 with a place to turn around. Ramps, a bridge, guard rails, blue signs and trees
+- Cars drive in and out of the city, get on the highway by the ramps, keep right, pass on the left and make room for others
+- `game-config.json`: section `highway`
 - Drivers of four levels: rookies with an L on the car, normal, skilled and reckless. `game-config.json` sets how many there are of each, and their habits
 - Cars change lane on avenues to overtake
 - Sound, made by code without audio files: engine, tires that roll and squeal, wind, turn signals and hits
@@ -11,6 +14,14 @@
 - From the driver's seat the car keeps part of the noise out
 - Key M and a button to turn the sound off. The choice is remembered
 - `game-config.json`: section `sound`, with the volume of each thing
+
+### Performance
+
+- Everything that stands still is a few solids for the physics engine: a step of an empty city takes a ninth of the time
+
+### Fixes
+
+- Drivers who wait to turn left go at amber, once the others stop, instead of waiting for several lights
 
 ## 0.3.0 - 2027-01-01
 

@@ -13,7 +13,7 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 
 ## Structure (`src/features/driving/`)
 
-- `sim/`: `tire` (combined slip + relaxation), `powertrain` (engine, clutch, gearbox), `vehicle` (suspension, ABS, TC), `place` (what any place offers), `track` and `city` (the two places), `surface` (grip), `traffic` (lanes, footpaths, other cars and people; city only), `DrivingSim` (Rapier world, 120 Hz fixed step)
+- `sim/`: `tire` (combined slip + relaxation), `powertrain` (engine, clutch, gearbox), `vehicle` (suspension, ABS, TC), `place` (what any place offers), `track` and `city` (the two places), `highway` (ring and long straight around the city), `surface` (grip), `traffic` (lanes, footpaths, other cars and people; city only), `DrivingSim` (Rapier world, 120 Hz fixed step)
 - `input/` keyboard and gamepad, `render/` Three.js, `setup/` saved car setup, `audio/` sound, `flags/` live switches, `config/` live numbers, `game/` frame loop, `components/` + `pages/` UI
 
 ## Conventions
@@ -43,6 +43,13 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 - `sim/traffic/levels.ts` has the habits of each level. Traffic code asks `car.driver`, never `TRAFFIC_OPTIONS`, for anything a level can change.
 - Whoever is inside a junction must hold its way (`car.holding`), or others drive into it.
 - Tests about obeying rules use normal drivers only (`withTraffic` default).
+
+## Highway
+
+- `sim/highway/layout.ts` lists every stretch (`Section`) and how lanes are joined. Drawing, rails, signs, surface and traffic all come from it. Places are in `constants.ts`.
+- Roads can pass over each other: compare heights (`LEVEL`) before saying that two things are close.
+- For traffic a highway lane is a `Strip` (no junction) and a city lane is a `Lane`. Choices of drivers there are in `sim/traffic/highwayDriving.ts`; `Population` decides how many cars are in each, and only moves them out of sight.
+- Solids go to the physics engine as compound shapes. Never one collider each: the engine looks at all of them in every step.
 
 ## Drawing only what is seen
 

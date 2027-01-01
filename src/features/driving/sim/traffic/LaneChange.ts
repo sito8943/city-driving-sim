@@ -1,47 +1,43 @@
 import type { TurnSignal } from "@/features/driving/sim/turnSignals";
 
-import type { Path, Spot } from "./Path";
-
-/** Smooth line from a lane to the one beside */
+/** Smooth way from a lane to the one beside, also along a bend */
 export class LaneChange {
   readonly side: TurnSignal;
-  private readonly start: number;
+  private start: number;
   private readonly length: number;
-  /** From the new lane back to the old one (m) */
-  private readonly back: Spot;
+  /** From the new lane back to the old one, to the right (m) */
+  private readonly back: number;
 
   /**
-   * @param from - lane it leaves
-   * @param to - lane beside, measured from the same place
    * @param side - of the new lane
-   * @param start - where it begins, from the start of the lane (m)
+   * @param back - from the new lane to the old one, to the right (m)
+   * @param start - where it begins, from the start of the new lane (m)
    * @param length - road it takes (m)
    */
-  constructor(
-    from: Path,
-    to: Path,
-    side: TurnSignal,
-    start: number,
-    length: number,
-  ) {
+  constructor(side: TurnSignal, back: number, start: number, length: number) {
     this.side = side;
+    this.back = back;
     this.start = start;
     this.length = length;
-    const [old, other] = [from.at(start), to.at(start)];
-    this.back = { x: old.x - other.x, z: old.z - other.z };
   }
 
   get end(): number {
     return this.start + this.length;
   }
 
-  /** @param distance - from the start of the new lane (m) */
-  spot(path: Path, distance: number): Spot {
+  /** The lane goes on in another one, measured from its own start */
+  carryOver(length: number): void {
+    this.start -= length;
+  }
+
+  /**
+   * @param distance - from the start of the new lane (m)
+   * @returns how far to the right of it the car still is (m)
+   */
+  right(distance: number): number {
     const share = (distance - this.start) / this.length;
     const done = Math.min(1, Math.max(0, share));
     // Starts and ends without turning the wheel at once
-    const left = 1 - done ** 3 * (done * (done * 6 - 15) + 10);
-    const { x, z } = path.at(distance);
-    return { x: x + this.back.x * left, z: z + this.back.z * left };
+    return this.back * (1 - done ** 3 * (done * (done * 6 - 15) + 10));
   }
 }

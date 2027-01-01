@@ -12,9 +12,17 @@ import { BRAKE_LIGHT, CAR } from "./constants";
 import type { Driver } from "./Driver";
 import type { TrafficOptions } from "./options";
 import { LaneChange } from "./LaneChange";
-import type { Spot } from "./Path";
+import type { RoadPoint } from "./Path";
 import { Sway } from "./Sway";
-import { Turn, type Lane, type RoadUser, type Way } from "./types";
+import { roadAfter } from "./strips";
+import {
+  Turn,
+  type Lane,
+  type Road,
+  type RoadUser,
+  type Strip,
+  type Way,
+} from "./types";
 
 const angleBetween = (from: number, to: number) => {
   const turn = (to - from) % (Math.PI * 2);
@@ -33,9 +41,10 @@ export class TrafficCar implements RoadUser {
   readonly driver: Driver;
   private readonly options: Readonly<TrafficOptions>;
   private readonly blinkTime: () => number;
-  leg: Lane | Way;
-  lastLeg: Lane | Way | undefined;
-  next: Lane | Way;
+  leg: Road;
+  lastLeg: Road | undefined;
+  /** Nothing where a lane of the highway ends */
+  next: Road | undefined;
   /** Center of the car, from the start of its leg (m) */
   at = 0;
   speed = 0;
@@ -44,10 +53,16 @@ export class TrafficCar implements RoadUser {
   acceleration = 0;
   /** Turn it has reserved in a junction */
   holding: Way | undefined;
+  /** Turns although its light has just changed */
+  goesAnyway = false;
   /** Time standing at the stop line (s) */
   waited = 0;
   /** Lane it would like to change to, and for how long already (s) */
-  wish: { lane: Lane; time: number } | undefined;
+  wish: { lane: Lane | Strip; time: number } | undefined;
+  /** On the highway: takes the next exit */
+  exits = false;
+  /** Since it last changed lane (s) */
+  sinceChange = 0;
   /** On the way from the lane beside */
   private change: LaneChange | undefined;
   /** This driver does not signal the next turn */
@@ -56,8 +71,11 @@ export class TrafficCar implements RoadUser {
   loose: number | undefined;
 
   x = 0;
+  y = 0;
   z = 0;
   yaw = 0;
+  /** Nose down, as on the way off a bridge (rad) */
+  pitch = 0;
   readonly heading = { x: 0, z: 1 };
   readonly velocity = { x: 0, z: 0 };
   /** Front wheels, positive = left (rad) */
@@ -72,7 +90,7 @@ export class TrafficCar implements RoadUser {
   constructor(
     rapier: typeof RAPIER,
     world: RAPIER.World,
-    lane: Lane,
+    road: Road,
     random: () => number,
     colors: number,
     driver: Driver,
@@ -81,8 +99,8 @@ export class TrafficCar implements RoadUser {
   ) {
     this.options = options;
     this.blinkTime = blinkTime;
-    this.leg = lane;
-    this.next = lane.ways[0];
+    this.leg = road;
+    this.next = undefined;
     this.color = Math.floor(random() * colors);
     this.driver = driver;
     this.clock = random();
@@ -117,7 +135,7 @@ export class TrafficCar implements RoadUser {
       this.change?.side ?? (this.wish && this.sideOf(this.wish.lane));
     if (side) return side;
     const way = this.leg.kind === "way" ? this.leg : this.next;
-    if (way.kind !== "way" || way.from.ways.length < 2) return TurnSignal.Off;
+    if (way?.kind !== "way" || way.from.ways.length < 2) return TurnSignal.Off;
     if (this.leg.kind === "lane" && this.toEnd > this.options.signalDistance)
       return TurnSignal.Off;
     if (way.turn === Turn.Ahead) return TurnSignal.Off;
@@ -139,39 +157,71 @@ export class TrafficCar implements RoadUser {
   }
 
   /** @param ahead - from the center, also across the next legs (m) */
-  spotAhead(ahead: number): Spot {
+  spotAhead(ahead: number): RoadPoint {
     const distance = this.at + ahead;
+    const spot = this.laneAt(distance);
+    const right = this.change?.right(distance) ?? 0;
+    if (right === 0) return spot;
+    // Measured over some road: lanes have a slight corner where they join
+    const [from, to] = [this.laneAt(distance - 2), this.laneAt(distance + 2)];
+    const [x, z] = [to.x - from.x, to.z - from.z];
+    const length = Math.hypot(x, z);
+    return {
+      x: spot.x - (z / length) * right,
+      y: spot.y,
+      z: spot.z + (x / length) * right,
+    };
+  }
+
+  /** Middle of its lane, and of the roads before and after it */
+  private laneAt(distance: number): RoadPoint {
+    const { lastLeg } = this;
+    if (distance < 0 && lastLeg)
+      return lastLeg.path.at(lastLeg.path.length + distance);
+    let leg = this.leg;
+    let at = distance;
+    let following = this.next;
+    while (at > leg.path.length && following) {
+      at -= leg.path.length;
+      leg = following;
+      following = roadAfter(leg);
+    }
+    return leg.path.at(at);
+  }
+
+  /** Goes on in the next road, with the rest of what it has driven */
+  enter(next: Road): void {
     const { length } = this.leg.path;
-    if (distance < 0 && this.lastLeg)
-      return this.lastLeg.path.at(this.lastLeg.path.length + distance);
-    if (distance <= length)
-      return this.change
-        ? this.change.spot(this.leg.path, distance)
-        : this.leg.path.at(distance);
-    const beyond = distance - length;
-    if (this.next.kind === "lane" || beyond <= this.next.path.length)
-      return this.next.path.at(beyond);
-    return this.next.to.path.at(beyond - this.next.path.length);
+    this.at -= length;
+    this.change?.carryOver(length);
+    this.lastLeg = this.leg;
+    this.leg = next;
+    this.goesAnyway = false;
+    this.waited = 0;
+    this.wish = undefined;
   }
 
   /** Puts the car on a lane, standing still */
-  place(lane: Lane, at: number, way: Way): void {
-    this.leg = lane;
-    this.lastLeg = undefined;
-    this.next = way;
+  place(road: Lane | Strip, at: number, next: Road | undefined): void {
+    this.leg = road;
+    this.lastLeg = road.kind === "strip" ? road.before : undefined;
+    this.next = next;
+    this.exits = false;
+    this.sinceChange = 0;
     this.at = at;
     this.speed = 0;
     this.wanted = 0;
     this.acceleration = 0;
     this.sway.rest();
     this.holding = undefined;
+    this.goesAnyway = false;
     this.waited = 0;
     this.wish = undefined;
     this.change = undefined;
     this.driver.forget();
     this.attach();
     this.aim();
-    this.body.setTranslation({ x: this.x, y: 0, z: this.z }, true);
+    this.body.setTranslation({ x: this.x, y: this.y, z: this.z }, true);
     this.body.setRotation(this.rotation, true);
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -188,22 +238,26 @@ export class TrafficCar implements RoadUser {
   /**
    * Starts to move to the lane beside
    * @param lane - parallel to its own
-   * @param way - where it goes after that lane
+   * @param next - where it goes after that lane
    * @param length - road it takes (m)
    */
-  changeLane(lane: Lane, way: Way, length: number): void {
+  changeLane(lane: Lane | Strip, next: Road | undefined, length: number): void {
+    // Lanes in a bend are not equally long
+    const at = (this.at * lane.path.length) / this.leg.path.length;
+    const back = this.toLeft(lane, at);
     this.change = new LaneChange(
-      this.leg.path,
-      lane.path,
-      this.sideOf(lane),
+      back > 0 ? TurnSignal.Left : TurnSignal.Right,
+      back,
       // The front wheels go first
-      this.at + CAR.axle,
+      at + CAR.axle,
       length,
     );
+    this.at = at;
     this.leg = lane;
-    this.lastLeg = undefined;
-    this.next = way;
+    this.lastLeg = lane.kind === "strip" ? lane.before : undefined;
+    this.next = next;
     this.wish = undefined;
+    this.sinceChange = 0;
   }
 
   /** Moves along the lane, by giving the body the speed that gets it there */
@@ -220,6 +274,7 @@ export class TrafficCar implements RoadUser {
     // Nothing pushes the body once the car stands still
     if (this.speed === 0) this.acceleration = Math.max(0, this.acceleration);
     this.at += this.speed * seconds;
+    this.sinceChange += seconds;
     if (this.change && this.at - CAR.axle > this.change.end)
       this.change = undefined;
     this.wheelRotation += (this.speed * seconds) / WHEEL_RADIUS;
@@ -230,16 +285,16 @@ export class TrafficCar implements RoadUser {
       (this.speed * angleBetween(last.yaw, this.yaw)) / seconds,
       seconds,
     );
-    const { x, z } = this.body.translation();
-    const yaw = this.bodyYaw();
+    const { x, y, z } = this.body.translation();
     this.body.setLinvel(
-      { x: (this.x - x) / seconds, y: 0, z: (this.z - z) / seconds },
+      {
+        x: (this.x - x) / seconds,
+        y: (this.y - y) / seconds,
+        z: (this.z - z) / seconds,
+      },
       true,
     );
-    this.body.setAngvel(
-      { x: 0, y: angleBetween(yaw, this.yaw) / seconds, z: 0 },
-      true,
-    );
+    this.body.setAngvel(this.spin(seconds), true);
   }
 
   /** After the physics step: where the car really is */
@@ -254,6 +309,7 @@ export class TrafficCar implements RoadUser {
     this.velocity.x = x;
     this.velocity.z = z;
     this.x = this.pose.position.x;
+    this.y = this.pose.position.y;
     this.z = this.pose.position.z;
     this.turnTo(this.bodyYaw());
     this.speed = Math.hypot(x, z);
@@ -265,7 +321,6 @@ export class TrafficCar implements RoadUser {
     this.loose = 0;
     this.wish = undefined;
     this.body.setGravityScale(1, true);
-    this.body.lockRotations(false, true);
   }
 
   /** @returns whether it still stands in its lane, ready to go on */
@@ -284,7 +339,6 @@ export class TrafficCar implements RoadUser {
     this.loose = undefined;
     this.speed = 0;
     this.body.setGravityScale(0, true);
-    this.body.setEnabledRotations(false, true, false, true);
   }
 
   /** Moves the foot toward what the driver wants, faster when it is urgent */
@@ -302,20 +356,42 @@ export class TrafficCar implements RoadUser {
     this.slowing = this.acceleration < (this.slowing ? release : -on);
   }
 
-  private sideOf(lane: Lane): "left" | "right" {
-    const { x, z } = lane.path.at(this.at);
-    const { heading } = lane.approach;
-    const left = (x - this.x) * heading.z - (z - this.z) * heading.x;
-    return left > 0 ? TurnSignal.Left : TurnSignal.Right;
+  private sideOf(lane: Lane | Strip): "left" | "right" {
+    return this.toLeft(lane, this.at) > 0 ? TurnSignal.Left : TurnSignal.Right;
   }
 
+  /** How far to the left of the car a lane is (m) */
+  private toLeft(lane: Lane | Strip, at: number): number {
+    const { x, z } = lane.path.at(at);
+    return (x - this.x) * this.heading.z - (z - this.z) * this.heading.x;
+  }
+
+  /** First the slope, then the direction */
   private get rotation() {
+    const [sinYaw, cosYaw] = [Math.sin(this.yaw / 2), Math.cos(this.yaw / 2)];
+    const [sin, cos] = [Math.sin(this.pitch / 2), Math.cos(this.pitch / 2)];
     return {
-      x: 0,
-      y: Math.sin(this.yaw / 2),
-      z: 0,
-      w: Math.cos(this.yaw / 2),
+      x: cosYaw * sin,
+      y: sinYaw * cos,
+      z: -sinYaw * sin,
+      w: cosYaw * cos,
     };
+  }
+
+  /** Turning speed that brings the body to its place in one step (rad/s) */
+  private spin(seconds: number) {
+    const a = this.rotation;
+    const b = this.body.rotation();
+    const x = -a.w * b.x + a.x * b.w - a.y * b.z + a.z * b.y;
+    const y = -a.w * b.y + a.x * b.z + a.y * b.w - a.z * b.x;
+    const z = -a.w * b.z - a.x * b.y + a.y * b.x + a.z * b.w;
+    const w = a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z;
+    const size = Math.hypot(x, y, z);
+    if (size < 1e-9) return { x: 0, y: 0, z: 0 };
+    const rate =
+      (2 * Math.atan2(size, Math.abs(w)) * (Math.sign(w) || 1)) /
+      (size * seconds);
+    return { x: x * rate, y: y * rate, z: z * rate };
   }
 
   private bodyYaw(): number {
@@ -329,6 +405,8 @@ export class TrafficCar implements RoadUser {
     const rear = this.spotAhead(-CAR.axle);
     this.x = (front.x + rear.x) / 2;
     this.z = (front.z + rear.z) / 2;
+    this.y = (front.y + rear.y) / 2;
+    this.pitch = -Math.atan2(front.y - rear.y, CAR.axle * 2);
     this.turnTo(Math.atan2(front.x - rear.x, front.z - rear.z));
     const beyond = this.spotAhead(CAR.axle + 0.5);
     this.steerAngle = angleBetween(

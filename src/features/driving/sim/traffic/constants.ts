@@ -42,6 +42,9 @@ export const LINE_SPACE = 0.8;
 /** From deciding to brake until the car slows down (s) */
 export const FOOT_TIME = 0.15;
 
+/** Who turns left when the light changes: has waited (s), and is quick (s) */
+export const LAST_CHANCE = { waited: 2, slowest: 1 } as const;
+
 /** Speed of those who do not really stop at a stop sign (m/s) */
 export const ROLLING_STOP = 3.5;
 
@@ -62,6 +65,40 @@ export const LANE_CHANGE = {
   /** More free road than now, or it is not worth it (m) */
   better: 12,
 } as const;
+
+/** Roads farther apart in height than this are on top of each other (m) */
+export const LEVEL = 2.5;
+
+export const HIGHWAY_LANES = {
+  /** Cars closer than this count when somebody changes lane (m) */
+  range: 220,
+  /** Time left to the car in front or behind (s) */
+  cutIn: 0.45,
+  /** Braking that can be asked of whoever is behind (m/s2) */
+  brake: 2.2,
+  /** The same, after standing for this long at the end of a lane (s) */
+  firmBrake: 3.5,
+  patience: 25,
+  /** Leaves a lane that ends from this far (m) */
+  leaveEarly: 260,
+  /** Waits for room this far from the end of a lane: enough to change (m) */
+  lastPlace: 31,
+  /** Share of calm braking at which a driver starts to brake for the end */
+  late: 0.8,
+  /** Minds a slower car from this time away (s) */
+  seesSlow: 4,
+  /** Stays in the left lane at least this long (s) */
+  stay: 4,
+} as const;
+
+/** Where cars appear on the highway, and room between them (m) */
+export const PLACES = { every: 25, apart: 45 } as const;
+
+/** Cars that come back to the city appear this far from the player (m) */
+export const CITY_RETURN = 130;
+
+/** The city can have this many cars less or more than it should */
+export const CITY_SPARE = 2;
 
 /** Distance kept to people who walk on the road (m) */
 export const PERSON_SPACE = 1.3;

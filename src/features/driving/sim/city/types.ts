@@ -14,6 +14,9 @@ export type Street = {
 
 export type Area = { minX: number; maxX: number; minZ: number; maxZ: number };
 
+/** Flat shape without dents: [x, z] points in order */
+export type Outline = ReadonlyArray<readonly [x: number, z: number]>;
+
 /** Ground between four streets, with a sidewalk around it */
 export type Block = Area & { park: boolean };
 

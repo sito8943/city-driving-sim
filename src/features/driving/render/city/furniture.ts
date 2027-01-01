@@ -40,7 +40,7 @@ import {
 const UP = new Vector3(0, 1, 0);
 
 /** Same thing in many places, in one draw. `yaw` turns its +Z */
-const repeat = (
+export const repeat = (
   geometry: BufferGeometry,
   material: Material,
   places: readonly Post[],
@@ -58,7 +58,7 @@ const repeat = (
 /** Small, and too flat to have a shadow */
 const FLAT = { small: true, castShadow: false };
 
-const steel = () =>
+export const steel = () =>
   new MeshStandardMaterial({
     color: 0x5b6167,
     roughness: 0.5,
@@ -91,7 +91,7 @@ export const createLamps = (lamps: readonly Post[]): Group => {
 };
 
 /** Signs seen by cars that drive against +Z */
-const createPlates = (
+export const createPlates = (
   places: readonly Post[],
   texture: Texture,
   size: number,

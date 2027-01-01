@@ -136,7 +136,9 @@ const createPaint = ({ approaches }: City): Mesh => {
 export const createGround = (city: City): Group => {
   const group = new Group();
   const grassMap = speckledTexture([84, 112, 58], 40);
-  grassMap.repeat.set(260, 260);
+  const size = city.groundReach * 2;
+  // One picture every 9 m
+  grassMap.repeat.set(size / 9.2, size / 9.2);
   const asphalt = new FaceBuilder();
   const { minX, maxX, minZ, maxZ } = CITY;
   asphalt.floor(
@@ -147,10 +149,19 @@ export const createGround = (city: City): Group => {
     0,
     6,
   );
+  for (const area of city.gateAreas)
+    asphalt.floor(
+      (area.minX + area.maxX) / 2,
+      (area.minZ + area.maxZ) / 2,
+      area.maxX - area.minX,
+      area.maxZ - area.minZ,
+      0,
+      6,
+    );
   group.add(
     receive(
       // Below the street, and the edge is hidden by the outer sidewalk
-      new PlaneGeometry(2400, 2400)
+      new PlaneGeometry(size, size)
         .rotateX(-Math.PI / 2)
         .translate(0, -0.04, 0),
       new MeshStandardMaterial({ map: grassMap, roughness: 1 }),
@@ -184,9 +195,13 @@ export const createGround = (city: City): Group => {
     if (block.park) shape.holes.push(lawnOf(block));
     slab(shape);
   }
-  const ring = outline(shrink(CITY, -SIDEWALK_WIDTH), 0.01);
-  ring.holes.push(outline(CITY, 0.01));
-  slab(ring);
+  for (const corners of city.outerSidewalks) {
+    const shape = new Shape();
+    for (const [index, [x, z]] of corners.entries())
+      if (index === 0) shape.moveTo(x, -z);
+      else shape.lineTo(x, -z);
+    slab(shape);
+  }
 
   const parkMap = speckledTexture([88, 122, 60], 40);
   parkMap.repeat.set(1 / 9, 1 / 9);

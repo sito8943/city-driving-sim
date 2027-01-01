@@ -1,7 +1,7 @@
 import type RAPIER from "@dimforge/rapier3d-compat";
 
 import { City } from "@/features/driving/sim/city";
-import type { DrivingPlace } from "@/features/driving/sim/place";
+import type { DrivingPlace, Solid } from "@/features/driving/sim/place";
 import {
   createPose,
   follow,
@@ -162,31 +162,64 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
   }
 
   private buildGround(rapier: typeof RAPIER): void {
+    const reach = this.place.groundReach;
     this.world.createCollider(
-      rapier.ColliderDesc.cuboid(600, 1, 600)
+      rapier.ColliderDesc.cuboid(reach, 1, reach)
         .setTranslation(0, -1, 0)
         .setFriction(0.7),
     );
-    for (const corners of this.place.hulls) {
-      const hull = rapier.ColliderDesc.convexHull(corners);
-      if (!hull) throw new Error("Hull corners are not a valid solid");
-      this.world.createCollider(hull);
-    }
+    const still = { x: 0, y: 0, z: 0, w: 1 };
+    this.createCompound(
+      rapier,
+      this.place.hulls.map((corners) => {
+        const hull = rapier.ColliderDesc.convexHull(corners);
+        if (!hull) throw new Error("Hull corners are not a valid solid");
+        return { shape: hull.shape, position: still, rotation: still };
+      }),
+    );
+    const materials = new Map<string, Solid[]>();
     for (const solid of this.place.solids) {
-      const [width, height, length] = solid.size;
-      this.world.createCollider(
-        rapier.ColliderDesc.cuboid(width / 2, height / 2, length / 2)
-          .setTranslation(solid.x, solid.y, solid.z)
-          .setRotation({
-            x: 0,
-            y: Math.sin(solid.yaw / 2),
-            z: 0,
-            w: Math.cos(solid.yaw / 2),
-          })
-          .setFriction(solid.friction)
-          .setRestitution(solid.restitution),
+      const material = `${solid.friction} ${solid.restitution}`;
+      const same = materials.get(material) ?? [];
+      same.push(solid);
+      materials.set(material, same);
+    }
+    for (const solids of materials.values()) {
+      const [{ friction, restitution }] = solids;
+      this.createCompound(
+        rapier,
+        solids.map(({ x, y, z, yaw, size: [width, height, length] }) => ({
+          shape: new rapier.Cuboid(width / 2, height / 2, length / 2),
+          position: { x, y, z },
+          rotation: { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) },
+        })),
+        friction,
+        restitution,
       );
     }
+  }
+
+  /** The engine looks at every collider in each step: thousands cost too much */
+  private createCompound(
+    rapier: typeof RAPIER,
+    parts: ReadonlyArray<{
+      shape: RAPIER.Shape;
+      position: RAPIER.Vector;
+      rotation: RAPIER.Rotation;
+    }>,
+    friction = 0.5,
+    restitution = 0,
+  ): void {
+    if (parts.length === 0) return;
+    this.world.createCollider(
+      rapier.ColliderDesc.compound(
+        parts.map(({ shape }) => shape),
+        parts.map(({ position }) => position),
+        parts.map(({ rotation }) => rotation),
+      )
+        .setFriction(friction)
+        .setRestitution(restitution),
+    );
   }
 
   private createCone(rapier: typeof RAPIER): RAPIER.RigidBody {

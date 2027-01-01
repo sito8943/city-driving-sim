@@ -19,6 +19,7 @@ export type { DrivingPlace, SpeedNotice } from "./place";
 export { seededRandom } from "./random";
 export { SurfaceKind } from "./surface";
 export * from "./city";
+export * from "./highway";
 export { QUIET_SIM, SIM_OPTIONS, STOCK_SIM } from "./options";
 export type { SimOptions } from "./options";
 export { CAR_COLORS, DriverLevel } from "./traffic";

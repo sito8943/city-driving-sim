@@ -2,6 +2,7 @@ import { Group } from "three";
 
 import type { City } from "@/features/driving/sim";
 
+import { createHighwaySigns, createRails, createRoads } from "../highway";
 import { createBuildings } from "./buildings";
 import {
   createLamps,
@@ -25,9 +26,15 @@ export const createCity = (city: City): { root: Group; update: () => void } => {
   const root = new Group();
   const lights = new TrafficLights(city);
   const ground = createGround(city);
-  for (const part of ground.children) part.renderOrder = GROUND_ORDER;
+  const roads = createRoads(city.highway);
+  for (const part of [...ground.children, ...roads.children])
+    part.renderOrder = GROUND_ORDER;
   root.add(
     ground,
+    roads,
+    createRails(city.highway),
+    createHighwaySigns(city.highway),
+    createTrees(city.highway.trees),
     createBuildings(city.buildings),
     createLamps(city.lamps),
     createSigns(city),

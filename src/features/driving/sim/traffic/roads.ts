@@ -2,7 +2,8 @@ import { Control, type Approach } from "@/features/driving/sim/city";
 
 import type { Crossing } from "./footpaths";
 import { Path, type Spot } from "./Path";
-import { Turn, type Junction, type Lane, type Way } from "./types";
+import type { WayIn, WayOut } from "./strips";
+import { Turn, type Junction, type Lane, type Strip, type Way } from "./types";
 
 /** Paths closer than this touch: two cars and some air (m) */
 const TOO_CLOSE = 2.3;
@@ -11,6 +12,14 @@ const TOO_CLOSE = 2.3;
 const TURN_RADIUS = { left: 12, right: 7.5 };
 
 type Draft = Lane & { share: number };
+
+/** Lane that starts at a junction, in the city or out of it */
+type Exit = {
+  road: Lane | Strip;
+  share: number;
+  heading: Spot;
+  from: { column: number; row: number };
+};
 
 const keyOf = (column: number, row: number) => `${column},${row}`;
 
@@ -49,9 +58,7 @@ const turnPath = (from: Spot, corner: Spot, to: Spot, widest: number) => {
   return { path: new Path(points), radius };
 };
 
-const turnBetween = (from: Approach, to: Approach): Turn | undefined => {
-  const { heading: a } = from;
-  const { heading: b } = to;
+const turnBetween = (a: Spot, b: Spot): Turn | undefined => {
   if (a.x * b.x + a.z * b.z > 0.5) return Turn.Ahead;
   // Left of the heading is (z, -x)
   const left = a.z * b.x - a.x * b.z;
@@ -59,11 +66,13 @@ const turnBetween = (from: Approach, to: Approach): Turn | undefined => {
   return left > 0 ? Turn.Left : Turn.Right;
 };
 
-const inner = (lane: Draft) => lane.share < 0.5;
-const outer = (lane: Draft) => lane.share > 0.5;
+type Shared = { share: number };
+
+const inner = (lane: Shared) => lane.share < 0.5;
+const outer = (lane: Shared) => lane.share > 0.5;
 
 /** The left lane of an avenue never turns right, nor the right one left */
-const mayTurn = (turn: Turn, from: Draft, to: Draft): boolean => {
+const mayTurn = (turn: Turn, from: Shared, to: Shared): boolean => {
   if (turn === Turn.Left) return !outer(from) && !outer(to);
   if (turn === Turn.Right) return !inner(from) && !inner(to);
   return from.share === to.share;
@@ -81,11 +90,15 @@ const touch = (one: Path, other: Path): boolean =>
  * Turns the ways into every junction into a network to drive on
  * @param approaches - from the city layout
  * @param crossings - pedestrian crossing of each approach
+ * @param waysOut - lanes that leave the city
+ * @param waysIn - lanes that come into it
  * @returns every lane, joined through the junctions
  */
 export const createRoads = (
   approaches: readonly Approach[],
   crossings: ReadonlyMap<Approach, Crossing>,
+  waysOut: readonly WayOut[] = [],
+  waysIn: readonly WayIn[] = [],
 ): Lane[] => {
   const junctions = new Map<string, Junction>();
   const lanes = approaches.flatMap((approach): Draft[] => {
@@ -101,35 +114,64 @@ export const createRoads = (
         other.heading.x === -heading.x &&
         other.heading.z === -heading.z,
     );
-    if (!before) throw new Error("A street has only one direction");
-    const [start, end] = [crossings.get(before), crossings.get(approach)];
-    if (!start || !end) throw new Error("A street has no crossing");
+    const end = crossings.get(approach);
+    if (!end) throw new Error("A street has no crossing");
     return sharesOf(approach).map((share) => {
+      const wayIn = waysIn.find(
+        (other) => other.approach === approach && other.share === share,
+      );
+      const points = before
+        ? [
+            offset(before, -share * street.half),
+            offset(approach, share * street.half),
+          ]
+        : wayIn?.points;
+      if (!points) throw new Error("Nobody can get into a street");
       const lane: Draft = {
         kind: "lane",
         share,
         approach,
+        limitKmh: street.limitKmh,
         junction: node,
-        crossings: { start, end },
-        path: new Path([
-          offset(before, -share * street.half),
-          offset(approach, share * street.half),
-        ]),
+        crossings: { start: before && crossings.get(before), end },
+        path: new Path(points),
         ways: [],
       };
+      wayIn?.join(lane);
       node.lanes.push(lane);
       return lane;
     });
   });
 
+  const exits: Exit[] = [
+    ...lanes.map((lane): Exit => {
+      const { heading, junction } = lane.approach;
+      const { column, row } = junction;
+      return {
+        road: lane,
+        share: lane.share,
+        heading,
+        from: { column: column - heading.x, row: row - heading.z },
+      };
+    }),
+    ...waysOut.map(({ strip, approach, share }): Exit => {
+      const { heading, junction } = approach;
+      return {
+        road: strip,
+        share,
+        heading: { x: -heading.x, z: -heading.z },
+        from: junction,
+      };
+    }),
+  ];
+
   for (const from of lanes) {
     const { column, row } = from.approach.junction;
-    for (const to of lanes) {
-      const { heading, junction } = to.approach;
-      if (junction.column !== column + heading.x) continue;
-      if (junction.row !== row + heading.z) continue;
-      const turn = turnBetween(from.approach, to.approach);
-      if (!turn || !mayTurn(turn, from, to)) continue;
+    for (const exit of exits) {
+      if (exit.from.column !== column || exit.from.row !== row) continue;
+      const { road: to } = exit;
+      const turn = turnBetween(from.approach.heading, exit.heading);
+      if (!turn || !mayTurn(turn, from, exit)) continue;
       const start = from.path.at(from.path.length);
       const end = to.path.at(0);
       const corner =

@@ -20,6 +20,7 @@ export const withTraffic = (
   cars: number,
   people = 0,
   levels: Partial<Record<DriverLevel, number>> = { normals: 1 },
+  highwayCars = 0,
 ): SimOptions => ({
   ...STOCK_SIM,
   ...(Object.fromEntries(
@@ -29,6 +30,7 @@ export const withTraffic = (
     ]),
   ) as DriverLevels),
   traffic: { ...STOCK_SIM.traffic, cars },
+  highway: { ...STOCK_SIM.highway, cars: highwayCars },
   pedestrians: { ...STOCK_SIM.pedestrians, people },
 });
 
@@ -37,12 +39,13 @@ export const createTrafficSim = (
   cars: number,
   people = 0,
   levels?: Partial<Record<DriverLevel, number>>,
+  highwayCars?: number,
 ) => {
   const sim = new DrivingSim(
     RAPIER,
     STOCK_SETUP,
     new City(),
-    withTraffic(cars, people, levels),
+    withTraffic(cars, people, levels, highwayCars),
   );
   if (!sim.traffic) throw new Error("No traffic");
   return { sim, traffic: sim.traffic };

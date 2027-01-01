@@ -1,5 +1,6 @@
 import { Quaternion, Vector3 } from "three";
 
+import { EAST, EDGE, Highway, spanAt } from "@/features/driving/sim/highway";
 import {
   PlaceId,
   SignKind,
@@ -12,6 +13,7 @@ import { SurfaceKind } from "@/features/driving/sim/surface";
 import {
   COLUMNS,
   CORNER_RADIUS,
+  AVENUE_HALF,
   KERB_HEIGHT,
   LAMP_HEIGHT,
   ROWS,
@@ -24,15 +26,24 @@ import {
   createBuildings,
   createLamps,
   createCrossingSigns,
+  createGateAreas,
   createLimitSigns,
   createNamePlates,
+  createOuterSidewalks,
   createParkTrees,
+  insideOutline,
   roundedOutline,
   shrink,
 } from "./layout";
 import { STOCK_LIGHTS, type LightOptions } from "./options";
 import { cycleOf, lightAt, redTimeLeft } from "./signals";
-import { Control, type Approach, type Area, type LightColor } from "./types";
+import {
+  Control,
+  type Approach,
+  type Area,
+  type LightColor,
+  type Outline,
+} from "./types";
 
 const inside = ({ minX, maxX, minZ, maxZ }: Area, x: number, z: number) =>
   x >= minX && x <= maxX && z >= minZ && z <= maxZ;
@@ -56,16 +67,11 @@ const post = (x: number, z: number, width: number, height: number): Solid => ({
   restitution: 0.05,
 });
 
-/** Straight piece of sidewalk, sunk a little so it has no gap below */
-const strip = (x: number, z: number, sizeX: number, sizeZ: number): Solid => ({
-  x,
-  y: KERB_HEIGHT / 2 - 0.1,
-  z,
-  size: [sizeX, KERB_HEIGHT + 0.2, sizeZ],
-  yaw: 0,
-  friction: 0.7,
-  restitution: 0,
-});
+/** Something flat to stand on, sunk a little so it has no gap below */
+const slab = (outline: Outline): Float32Array =>
+  new Float32Array(
+    outline.flatMap(([x, z]) => [x, -0.2, z, x, KERB_HEIGHT, z]),
+  );
 
 /** Small city: two avenues with traffic lights and a grid of streets */
 export class City implements DrivingPlace {
@@ -80,6 +86,14 @@ export class City implements DrivingPlace {
     ),
     rotation: new Quaternion(),
   };
+  /** Around the city, and away from it */
+  readonly highway = new Highway(
+    [CITY.maxX, CITY.maxZ, -CITY.minX, -CITY.minZ],
+    [AVENUE_HALF / 4, (AVENUE_HALF * 3) / 4],
+  );
+  readonly groundReach = EAST.end + 700;
+  readonly outerSidewalks = createOuterSidewalks();
+  readonly gateAreas = createGateAreas();
   readonly blocks = createBlocks();
   readonly buildings = createBuildings(this.blocks);
   readonly approaches = createApproaches();
@@ -106,7 +120,6 @@ export class City implements DrivingPlace {
         friction: 0.4,
         restitution: 0.1,
       })),
-      ...this.outerSidewalks(),
       ...this.lamps.map(({ x, z }) => post(x, z, 0.16, LAMP_HEIGHT)),
       ...this.approaches
         .filter(({ control }) => control)
@@ -115,27 +128,24 @@ export class City implements DrivingPlace {
         post(x, z, 0.1, 2.8),
       ),
       ...this.trees.map(([x, z, size]) => post(x, z, 0.35 * size, 3)),
+      ...this.highway.solids,
     ];
-    this.hulls = this.blocks.map(
-      (block) =>
-        new Float32Array(
-          roundedOutline(block, CORNER_RADIUS).flatMap(([x, z]) => [
-            x,
-            -0.2,
-            z,
-            x,
-            KERB_HEIGHT,
-            z,
-          ]),
-        ),
-    );
+    this.hulls = [
+      ...this.blocks.map((block) => slab(roundedOutline(block, CORNER_RADIUS))),
+      ...this.outerSidewalks.map(slab),
+      ...this.highway.hulls,
+    ];
   }
 
   readonly surfaceAt = (x: number, z: number): SurfaceKind => {
-    if (!inside(CITY, x, z))
-      return inside(shrink(CITY, -SIDEWALK_WIDTH), x, z)
-        ? SurfaceKind.Sidewalk
+    if (!inside(CITY, x, z)) {
+      if (this.outerSidewalks.some((outline) => insideOutline(outline, x, z)))
+        return SurfaceKind.Sidewalk;
+      return this.gateAreas.some((area) => inside(area, x, z)) ||
+        this.highway.roadsAt(x, z).length > 0
+        ? SurfaceKind.Asphalt
         : SurfaceKind.Grass;
+    }
     const block = this.blocks.find((area) => insideRounded(area, x, z));
     if (!block) return SurfaceKind.Asphalt;
     const onGrass = block.park && inside(shrink(block, SIDEWALK_WIDTH), x, z);
@@ -143,6 +153,16 @@ export class City implements DrivingPlace {
   };
 
   distanceToCenter(x: number, z: number): number {
+    if (!inside(CITY, x, z)) {
+      const lanes = this.highway
+        .roadsAt(x, z, EDGE.slip)
+        .flatMap((road) =>
+          road.section.lanes.map(({ offset }) =>
+            Math.abs(road.offset - spanAt(offset, road.share)),
+          ),
+        );
+      return Math.min(...lanes);
+    }
     return Math.min(
       ...COLUMNS.map(({ at }) => Math.abs(x - at)),
       ...ROWS.map(({ at }) => Math.abs(z - at)),
@@ -150,8 +170,12 @@ export class City implements DrivingPlace {
   }
 
   /** The limit of the street the car drives along */
-  noticeAt({ x, z }: Vector3, heading: Vector3): SpeedNotice | undefined {
-    if (!inside(CITY, x, z)) return undefined;
+  noticeAt(position: Vector3, heading: Vector3): SpeedNotice | undefined {
+    const { x, z } = position;
+    if (!inside(CITY, x, z)) {
+      const road = this.highway.roadFor(position, heading);
+      return road && { kind: SignKind.Limit, kmh: road.section.kmh };
+    }
     const alongZ = Math.abs(heading.z) > Math.abs(heading.x);
     const [streets, place] = alongZ ? [COLUMNS, x] : [ROWS, z];
     const street = streets.find(({ at, half }) => Math.abs(place - at) <= half);
@@ -182,17 +206,5 @@ export class City implements DrivingPlace {
 
   private clockAt(offset: number): number {
     return this.seconds + offset * cycleOf(this.lights);
-  }
-
-  private outerSidewalks(): Solid[] {
-    const { minX, maxX, minZ, maxZ } = CITY;
-    const width = SIDEWALK_WIDTH;
-    const long = maxX - minX + width * 2;
-    return [
-      strip((minX + maxX) / 2, minZ - width / 2, long, width),
-      strip((minX + maxX) / 2, maxZ + width / 2, long, width),
-      strip(minX - width / 2, (minZ + maxZ) / 2, width, maxZ - minZ),
-      strip(maxX + width / 2, (minZ + maxZ) / 2, width, maxZ - minZ),
-    ];
   }
 }

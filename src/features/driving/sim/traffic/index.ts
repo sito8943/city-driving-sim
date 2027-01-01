@@ -1,11 +1,13 @@
 export { CAR_COLORS } from "./constants";
 export {
+  HIGHWAY_OPTIONS,
   PEOPLE_OPTIONS,
+  STOCK_HIGHWAY,
   STOCK_PEOPLE,
   STOCK_TRAFFIC,
   TRAFFIC_OPTIONS,
 } from "./options";
-export type { PeopleOptions, TrafficOptions } from "./options";
+export type { HighwayOptions, PeopleOptions, TrafficOptions } from "./options";
 export { DriverLevel, LEVEL_OPTIONS, STOCK_LEVELS } from "./levels";
 export type { DriverLevels, LevelOptions } from "./levels";
 export { Traffic } from "./Traffic";

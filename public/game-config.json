@@ -133,6 +133,13 @@
     "bounce": 1.4,
     "bounceDamping": 0.35
   },
+  "highway": {
+    "cars": 28,
+    "near": 450,
+    "far": 750,
+    "exits": 0.25,
+    "keepRight": 5
+  },
   "rookies": {
     "share": 2,
     "speed": 0.8,

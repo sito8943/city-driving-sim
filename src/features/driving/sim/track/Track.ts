@@ -37,6 +37,7 @@ const cellKey = (x: number, z: number) =>
 /** Test track layout: shared by physics and drawing */
 export class Track implements DrivingPlace {
   readonly id = PlaceId.Track;
+  readonly groundReach = 600;
   readonly samples: TrackSample[];
   readonly length: number;
   readonly barriers: Barrier[];

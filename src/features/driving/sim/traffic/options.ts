@@ -45,6 +45,19 @@ export const TRAFFIC_OPTIONS = {
   bounceDamping: number(0.35, 0.05, 2),
 } as const;
 
+/** Cars on the highway, besides those of the city. They obey `traffic` too */
+export const HIGHWAY_OPTIONS = {
+  cars: number(28, 0, 80),
+  /** They appear this far from the player, out of sight (m) */
+  near: number(450, 100, 1000),
+  /** Farther than this they are moved to where the player is (m) */
+  far: number(750, 300, 3000),
+  /** Share of drivers who take each exit */
+  exits: number(0.25, 0, 1),
+  /** Back to the right lane when it is free for this long (s) */
+  keepRight: number(5, 1, 30),
+} as const;
+
 /** People on the sidewalks */
 export const PEOPLE_OPTIONS = {
   people: number(80, 0, 400),
@@ -64,7 +77,9 @@ export const PEOPLE_OPTIONS = {
 } as const;
 
 export type TrafficOptions = OptionValues<typeof TRAFFIC_OPTIONS>;
+export type HighwayOptions = OptionValues<typeof HIGHWAY_OPTIONS>;
 export type PeopleOptions = OptionValues<typeof PEOPLE_OPTIONS>;
 
 export const STOCK_TRAFFIC: TrafficOptions = stockOf(TRAFFIC_OPTIONS);
+export const STOCK_HIGHWAY: HighwayOptions = stockOf(HIGHWAY_OPTIONS);
 export const STOCK_PEOPLE: PeopleOptions = stockOf(PEOPLE_OPTIONS);

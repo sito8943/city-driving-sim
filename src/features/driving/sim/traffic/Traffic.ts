@@ -11,7 +11,6 @@ import { seededRandom } from "@/features/driving/sim/random";
 import type { SignalOptions } from "@/features/driving/sim/turnSignals";
 
 import {
-  ATTEMPTS,
   CAR,
   CAR_COLORS,
   CROSSING_RANGE,
@@ -19,6 +18,8 @@ import {
   FOOT_TIME,
   GAP_DETAIL,
   LANE_CHANGE,
+  LAST_CHANCE,
+  LEVEL,
   LINE_SPACE,
   PERSON_SPACE,
   PLAYER_RANGE,
@@ -29,19 +30,23 @@ import {
   THINK_STEPS,
 } from "./constants";
 import { Driver } from "./Driver";
+import { chooseMove, highwaySpeed, lineOfEndingLane } from "./highwayDriving";
 import { createFootpaths, type Crossing } from "./footpaths";
 import type { DriverLevels } from "./levels";
-import type { PeopleOptions, TrafficOptions } from "./options";
-import type { Spot } from "./Path";
+import type { HighwayOptions, PeopleOptions, TrafficOptions } from "./options";
+import type { RoadPoint, Spot } from "./Path";
 import { People, type Arrival } from "./People";
 import { changeLength, isLaneFree, laneBeside } from "./overtaking";
 import { createRoads } from "./roads";
 import { TrafficCar } from "./TrafficCar";
-import type { Lane, RoadUser, Way } from "./types";
+import { Population } from "./Population";
+import { createStrips, measureStrips } from "./strips";
+import { Turn, type Lane, type RoadUser, type Strip, type Way } from "./types";
 
 /** Shared with the simulation: later changes to these objects count */
 export type TrafficRules = Readonly<DriverLevels> & {
   traffic: Readonly<TrafficOptions>;
+  highway: Readonly<HighwayOptions>;
   pedestrians: Readonly<PeopleOptions>;
   turnSignals: Readonly<SignalOptions>;
 };
@@ -71,10 +76,12 @@ export class Traffic {
   private readonly world: RAPIER.World;
   private readonly city: City;
   private readonly lanes: Lane[];
+  private readonly population: Population;
   private readonly random = seededRandom(7);
   private readonly playerBody: RAPIER.RigidBody;
   private readonly player: RoadUser = {
     x: 0,
+    y: 0,
     z: 0,
     heading: { x: 0, z: 1 },
     velocity: { x: 0, z: 0 },
@@ -106,7 +113,14 @@ export class Traffic {
     this.city = city;
     this.playerBody = playerBody;
     const { ways, crossings } = createFootpaths(city.approaches);
-    this.lanes = createRoads(city.approaches, crossings);
+    const { strips, waysOut, waysIn } = createStrips(
+      city.highway,
+      city.approaches,
+      crossings,
+    );
+    this.lanes = createRoads(city.approaches, crossings, waysOut, waysIn);
+    measureStrips(strips);
+    this.population = new Population(this.cars, this.lanes, strips, rules);
     this.fillRoads(city.spawn.position);
     this.people = new People(
       rules.pedestrians,
@@ -125,10 +139,10 @@ export class Traffic {
     this.people.fill();
   }
 
-  /** There may be fewer than asked for, when the city is full */
+  /** There may be fewer than asked for, when the roads are full */
   private fillRoads(player: Spot): void {
-    const { cars, rules } = this;
-    while (cars.length < rules.traffic.cars) {
+    const { cars, rules, population } = this;
+    while (cars.length < population.wanted) {
       const car = new TrafficCar(
         this.rapier,
         this.world,
@@ -140,14 +154,18 @@ export class Traffic {
         rules.traffic,
         () => rules.turnSignals.blinkTime,
       );
-      if (!this.relocate(car, player, ROOM.start)) {
+      population.count();
+      const isPlaced = population.isCityFull
+        ? population.toHighway(car, player)
+        : population.toCity(car, player, ROOM.start);
+      if (!isPlaced) {
         this.world.removeRigidBody(car.body);
         break;
       }
       car.body.setEnabled(this.enabled);
       cars.push(car);
     }
-    for (const { body } of cars.splice(rules.traffic.cars))
+    for (const { body } of cars.splice(population.wanted))
       this.world.removeRigidBody(body);
   }
 
@@ -166,7 +184,8 @@ export class Traffic {
   /** Nobody stands where the player's car is about to appear */
   makeRoom(spot: Spot): void {
     for (const car of this.cars)
-      if (apart(car, spot) < ROOM.clear) this.relocate(car, spot, ROOM.away);
+      if (apart(car, spot) < ROOM.clear)
+        this.population.toCity(car, spot, ROOM.away);
   }
 
   /**
@@ -178,6 +197,7 @@ export class Traffic {
     if (this.peopleEnabled) this.people.step(seconds);
     if (!this.enabled) return;
     this.steps += 1;
+    this.population.count();
     this.cars.forEach((car, index) => {
       if ((index + this.steps) % THINK_STEPS === 0) {
         if (car.loose === undefined) this.think(car, seconds * THINK_STEPS);
@@ -199,13 +219,13 @@ export class Traffic {
 
   private readPlayer(): void {
     const { player, playerBody } = this;
-    const { x, z } = playerBody.translation();
+    const { x, y, z } = playerBody.translation();
     const velocity = playerBody.linvel();
     this.nose
       .set(0, 0, 1)
       .applyQuaternion(this.turn.copy(playerBody.rotation()));
     const length = Math.hypot(this.nose.x, this.nose.z) || 1;
-    Object.assign(player, { x, z });
+    Object.assign(player, { x, y, z });
     player.heading.x = this.nose.x / length;
     player.heading.z = this.nose.z / length;
     player.velocity.x = velocity.x;
@@ -228,28 +248,29 @@ export class Traffic {
   /** Enters the next street once the center of the car gets there */
   private changeLeg(car: TrafficCar): void {
     const { leg, next } = car;
-    if (car.holding && leg.kind === "lane" && leg !== car.holding.from)
+    if (car.holding && leg.kind !== "way" && leg !== car.holding.from)
       if (car.at > CAR.halfLength + 0.5) car.holding = undefined;
-    if (car.at <= leg.path.length) return;
-    car.at -= leg.path.length;
-    car.lastLeg = leg;
-    car.leg = next;
-    car.waited = 0;
-    car.wish = undefined;
+    if (car.at <= leg.path.length || !next) return;
+    car.enter(next);
     if (next.kind === "way") {
       car.next = next.to;
       // Whoever is in a junction keeps others out of its way
       car.holding = next;
-    } else this.sendTo(car, next);
-  }
-
-  private chooseWay({ ways }: Lane): Way {
-    return ways[Math.floor(this.random() * ways.length)];
+    } else if (next.kind === "lane") this.sendTo(car, next);
+    else {
+      car.next = next.onward;
+      const exit = next.slip ? next : next.right;
+      car.exits =
+        exit?.slip === true &&
+        exit.onward !== undefined &&
+        // Those who already left the road do not go back
+        ((next.slip && car.exits) || this.population.takesExit(exit));
+    }
   }
 
   /** Decides where a car goes after a lane */
   private sendTo(car: TrafficCar, lane: Lane): void {
-    car.next = this.chooseWay(lane);
+    car.next = this.population.chooseWay(lane);
     car.forgetsSignal = this.random() < car.driver.habits.forgetSignals;
   }
 
@@ -306,7 +327,11 @@ export class Traffic {
     const hardest = Math.min(panic, Math.max(calm, needed * firmness));
     const right = Math.max(-hardest, accelerate * (1 - free - pressure));
     car.wanted = car.driver.decide(right, car.speed < 0.01, seconds);
-    this.overtake(car, obstacle, seconds);
+    if (car.leg.kind !== "strip") this.overtake(car, obstacle, seconds);
+    else {
+      this.changeStrip(car, car.leg, obstacle, seconds);
+      this.population.bringBack(car, this.player);
+    }
   }
 
   /** Changes lane on an avenue when somebody is in the way */
@@ -342,29 +367,60 @@ export class Traffic {
     const time = (car.wish?.time ?? 0) + seconds;
     car.wish = { lane, time };
     if (!car.forgetsSignal && time < LANE_CHANGE.signal) return;
-    car.changeLane(lane, this.chooseWay(lane), length);
+    car.changeLane(lane, this.population.chooseWay(lane), length);
+  }
+
+  /** Changes lane on the highway: to get in, to pass and to go back right */
+  private changeStrip(
+    car: TrafficCar,
+    strip: Strip,
+    obstacle: { gap: number; speed: number } | undefined,
+    seconds: number,
+  ): void {
+    if (car.changing) return;
+    const move = chooseMove(
+      car,
+      strip,
+      [this.player, ...this.cars.filter((other) => other !== car)],
+      obstacle,
+      this.rules.highway.keepRight,
+    );
+    if (!move) {
+      car.wish = undefined;
+      return;
+    }
+    const time = (car.wish?.time ?? 0) + seconds;
+    car.wish = { lane: move.lane, time };
+    if (!car.forgetsSignal && time < LANE_CHANGE.signal) return;
+    car.changeLane(move.lane, move.lane.onward, move.length);
   }
 
   /** Speed limit, or less when a turn comes */
   private comfortableSpeed(car: TrafficCar): number {
     const { leg, next } = car;
+    if (leg.kind === "strip") return highwaySpeed(car, leg);
     const { cornering, turnBrake, haste } = car.driver;
     const turning = ({ radius }: Way) => Math.sqrt(cornering * radius);
-    const limit = (lane: Lane) => (lane.approach.street.limitKmh / 3.6) * haste;
+    const limit = (road: Lane | Strip) => (road.limitKmh / 3.6) * haste;
     if (leg.kind === "way")
       return Math.min(turning(leg), limit(leg.from), limit(leg.to));
     const before = (speed: number) =>
       Math.sqrt(
         speed ** 2 + 2 * turnBrake * Math.max(0, leg.path.length - car.at),
       );
-    const turn = next.kind === "way" ? before(turning(next)) : Infinity;
+    const turn = next?.kind === "way" ? before(turning(next)) : Infinity;
     return Math.min(limit(leg), turn);
   }
 
   /** @returns distance to the stop line when the car may not cross it */
   private lineAhead(car: TrafficCar, seconds: number): number | undefined {
     const { leg, next, toEnd } = car;
-    if (leg.kind === "way" || next.kind === "lane" || toEnd < -0.5)
+    if (leg.kind === "strip") {
+      car.waited = car.speed < 1 ? car.waited + seconds : 0;
+      const red = this.redLineAfter(leg, toEnd);
+      return red ?? (car.changing ? undefined : lineOfEndingLane(car, leg));
+    }
+    if (leg.kind === "way" || next?.kind !== "way" || toEnd < -0.5)
       return undefined;
     const near = toEnd < 1.5 && car.speed < 0.2;
     car.waited = near ? car.waited + seconds : 0;
@@ -377,26 +433,37 @@ export class Traffic {
       const rest = toEnd - car.speed * (reaction + FOOT_TIME);
       const tooLate =
         rest < -LINE_SPACE / 2 || brakingFor(car.speed, rest) > amberBrake;
-      if (!mustStop || tooLate) return undefined;
+      if (!mustStop || tooLate || car.goesAnyway) return undefined;
       car.holding = undefined;
     } else if (
       toEnd < car.speed * 3 + 4 &&
       this.mayEnter(car, leg, next, light)
     ) {
       car.holding = next;
+      car.goesAnyway = light === LightColor.Amber;
       return undefined;
     }
     return Math.max(0, toEnd);
+  }
+
+  /** Drivers who come to the city see its traffic light from far away */
+  private redLineAfter({ onward }: Strip, toEnd: number): number | undefined {
+    if (onward?.kind !== "lane") return undefined;
+    const light = this.city.lightFor(onward.approach);
+    return light && light !== LightColor.Green
+      ? toEnd + onward.path.length
+      : undefined;
   }
 
   /** @returns distance to a crossing where somebody has to pass first */
   private crossingAhead(car: TrafficCar): number | undefined {
     if (!this.peopleEnabled) return undefined;
     const { leg, next, toEnd, speed } = car;
-    const stops: Array<{ crossing: Crossing; distance: number }> = [];
+    if (leg.kind === "strip") return undefined;
+    const stops: Array<{ crossing?: Crossing; distance: number }> = [];
     if (leg.kind === "lane") {
       stops.push({ crossing: leg.crossings.end, distance: toEnd });
-      if (next.kind === "way" && car.holding === next)
+      if (next?.kind === "way" && car.holding === next)
         stops.push({
           crossing: next.to.crossings.start,
           distance: toEnd + next.path.length - EXIT_CROSSING,
@@ -408,6 +475,7 @@ export class Traffic {
       });
     const stop = stops.find(
       ({ crossing, distance }) =>
+        crossing !== undefined &&
         distance > -1 &&
         distance < CROSSING_RANGE &&
         brakingFor(speed, distance) < 5 &&
@@ -438,7 +506,12 @@ export class Traffic {
     way: Way,
     light: LightColor | undefined,
   ): boolean {
-    if (light && light !== LightColor.Green) return false;
+    if (
+      light &&
+      light !== LightColor.Green &&
+      !this.turnsAtAmber(car, way, light)
+    )
+      return false;
     const { stopTime } = car.driver;
     if (lane.approach.control === Control.Stop) {
       if (stopTime > 0 && car.waited < stopTime) return false;
@@ -449,6 +522,17 @@ export class Traffic {
       this.hasRoom(car, way) &&
       !this.mustYield(car, way) &&
       !this.playerCrosses(car, way)
+    );
+  }
+
+  /** After waiting for others all the green time: now they have to stop */
+  private turnsAtAmber(car: TrafficCar, way: Way, light: LightColor): boolean {
+    const { hesitation, reaction } = car.driver.habits;
+    return (
+      light === LightColor.Amber &&
+      way.turn === Turn.Left &&
+      car.waited > LAST_CHANCE.waited &&
+      hesitation + reaction < LAST_CHANCE.slowest
     );
   }
 
@@ -470,7 +554,7 @@ export class Traffic {
   private mustYield({ driver }: TrafficCar, way: Way): boolean {
     return this.cars.some((other) => {
       const { leg, next, toEnd, speed } = other;
-      if (leg.kind !== "lane" || next.kind !== "way") return false;
+      if (leg.kind !== "lane" || next?.kind !== "way") return false;
       if (next.rank >= way.rank || !way.conflicts.has(next)) return false;
       const light = this.city.lightFor(leg.approach);
       if (light && light !== LightColor.Green) return false;
@@ -517,7 +601,8 @@ export class Traffic {
       : [];
     if (users.length === 0 && walkers.length === 0) return undefined;
     const reach = CIRCLE_RADIUS + CAR.halfWidth;
-    const meets = ({ x, z, heading }: RoadUser, spot: Spot) =>
+    const meets = ({ x, y, z, heading }: RoadUser, spot: RoadPoint) =>
+      Math.abs(y - spot.y) < LEVEL &&
       CIRCLES.some(
         (along) =>
           Math.hypot(
@@ -527,7 +612,7 @@ export class Traffic {
       );
     const steps = (a: Spot, b: Spot) => apart(a, b) < CAR.halfWidth + 0.5;
     /** Found somewhere in the last meter: looks closer, or cars would jerk */
-    const gapTo = (ahead: number, hits: (spot: Spot) => boolean) => {
+    const gapTo = (ahead: number, hits: (spot: RoadPoint) => boolean) => {
       let [free, taken] = [Math.max(CAR.halfLength, ahead - 1), ahead];
       while (taken - free > GAP_DETAIL) {
         const middle = (free + taken) / 2;
@@ -566,27 +651,7 @@ export class Traffic {
     const { crashCalm, crashLeave, crashDistance } = this.rules.traffic;
     if (loose > crashCalm && car.canGoOn()) car.attach();
     else if (loose > crashLeave && apart(car, this.player) > crashDistance)
-      this.relocate(car, this.player, crashDistance);
-  }
-
-  /**
-   * Puts a car on a free stretch of road, away from a spot
-   * @returns false when there is no room: the car stays where it was
-   */
-  private relocate(car: TrafficCar, from: Spot, distance: number): boolean {
-    for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
-      const lane = this.lanes[Math.floor(this.random() * this.lanes.length)];
-      const at = 5 + this.random() * (lane.path.length - 12);
-      const spot = lane.path.at(at);
-      const free =
-        apart(spot, from) > distance &&
-        this.cars.every(
-          (other) => other === car || apart(other, spot) > ROOM.apart,
-        );
-      if (!free) continue;
-      car.place(lane, at, this.chooseWay(lane));
-      return true;
-    }
-    return false;
+      if (car.leg.kind === "strip") this.population.toHighway(car, this.player);
+      else this.population.toCity(car, this.player, crashDistance);
   }
 }

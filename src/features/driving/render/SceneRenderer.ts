@@ -191,6 +191,8 @@ export class SceneRenderer {
       .copy(this.car.root.position)
       .addScaledVector(this.toSun, SUN_DISTANCE);
     this.chaseCamera.update(this.car.root, vehicle.forwardSpeed, elapsed);
+    // Nobody ever gets closer to the horizon
+    this.sky.position.copy(this.chaseCamera.camera.position);
     const { inside } = this.chaseCamera;
     this.car.shellVisible = !inside;
     this.cockpit.root.visible = inside;

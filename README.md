@@ -53,22 +53,23 @@ Wrong names or values are ignored and listed in the browser console.
 
 ### Everything else: `game-config.json`
 
-`public/game-config.json` holds the 182 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
+`public/game-config.json` holds the 187 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
 
-| Section                                     | What it controls                                             | Example                    |
-| ------------------------------------------- | ------------------------------------------------------------ | -------------------------- |
-| `graphics`                                  | Sharpness, draw distances, shadows, sun, fog                 | `"peopleDistance": 100`    |
-| `camera`                                    | Distance, height and opening of the views                    | `"distance": 7`            |
-| `controls`                                  | Pedal speed, gamepad stick                                   | `"stickDeadzone": 0.15`    |
-| `dashboard`                                 | Refresh rate, speed tolerance                                | `"speedTolerance": 5`      |
-| `sound`                                     | Volume of each thing, how closed the cabin is                | `"engine": 0.6`            |
-| `car`                                       | Weight, springs, tires, brakes, engine, gears                | `"mass": 1800`             |
-| `surfaces`                                  | Grip and drag of asphalt, kerb, sidewalk and grass           | `"asphaltGrip": 0.6` (wet) |
-| `turnSignals`                               | Blink speed, when they cancel                                | `"blinkTime": 0.4`         |
-| `trafficLights`                             | Seconds of green, amber and all red                          | `"green": 8`               |
-| `traffic`                                   | How many cars, and how people drive them                     | `"cars": 80`               |
-| `rookies`, `normals`, `skilled`, `reckless` | How many drivers of each level (`share`), and how they drive | `"share": 5`               |
-| `pedestrians`                               | How many people, and how they walk                           | `"people": 200`            |
+| Section                                     | What it controls                                              | Example                    |
+| ------------------------------------------- | ------------------------------------------------------------- | -------------------------- |
+| `graphics`                                  | Sharpness, draw distances, shadows, sun, fog                  | `"peopleDistance": 100`    |
+| `camera`                                    | Distance, height and opening of the views                     | `"distance": 7`            |
+| `controls`                                  | Pedal speed, gamepad stick                                    | `"stickDeadzone": 0.15`    |
+| `dashboard`                                 | Refresh rate, speed tolerance                                 | `"speedTolerance": 5`      |
+| `sound`                                     | Volume of each thing, how closed the cabin is                 | `"engine": 0.6`            |
+| `car`                                       | Weight, springs, tires, brakes, engine, gears                 | `"mass": 1800`             |
+| `surfaces`                                  | Grip and drag of asphalt, kerb, sidewalk and grass            | `"asphaltGrip": 0.6` (wet) |
+| `turnSignals`                               | Blink speed, when they cancel                                 | `"blinkTime": 0.4`         |
+| `trafficLights`                             | Seconds of green, amber and all red                           | `"green": 8`               |
+| `traffic`                                   | How many cars, and how people drive them                      | `"cars": 80`               |
+| `highway`                                   | Cars on the highway, where they appear, how many take an exit | `"cars": 60`               |
+| `rookies`, `normals`, `skilled`, `reckless` | How many drivers of each level (`share`), and how they drive  | `"share": 5`               |
+| `pedestrians`                               | How many people, and how they walk                            | `"people": 200`            |
 
 Units, ranges and the meaning of every number are in the `options.ts` file of each part. Numbers out of range are moved to the closest limit.
 
@@ -85,6 +86,18 @@ The picture loses sharpness on its own when a device cannot reach `targetFps`, a
 
 `share` says how many there are of each, compared with the others. For a city of bad drivers, set it to 0 in all but `reckless`. Most other numbers multiply the same number of `traffic`.
 
+## Highway
+
+Both avenues leave the city. Drive out on any of them, follow the blue signs, and there is no loading in between.
+
+| Road           | Where                                                                                  | Limit    |
+| -------------- | -------------------------------------------------------------------------------------- | -------- |
+| Ring (Ronda)   | Around the city, 2.9 km. All four exits of the city lead to it                         | 100      |
+| Straight (A-8) | East exit, over the bridge. 3 km without a bend, and a place to turn around at the end | 120      |
+| Ramps          | Between them and the city                                                              | 40 to 60 |
+
+Two lanes each way and a hard shoulder, with a wall in the middle. Other drivers keep right, pass on the left, and make room for those who get in. Cars far from you are moved to where you are, always out of sight.
+
 ## Roadmap
 
 1. Car and test track (done)
@@ -92,7 +105,7 @@ The picture loses sharpness on its own when a device cannot reach `targetFps`, a
 3. Traffic and pedestrians (done)
 4. Sound: engine, tires, wind, turn signals, other cars (done)
 5. Drivers of different levels, mixed in traffic (done)
-6. Highway: fast lanes, ramps, guard rails and signs. Traffic at 120 that overtakes
+6. Highway: a ring around the city and a long straight, with ramps, a bridge and traffic that overtakes (done)
 7. Road rules and police. Breaking a rule costs nothing by itself: penalties come at the end, and only if the authorities caught you. They also go after reckless drivers
 8. Weather and night
 9. Steering wheel and pedals
