@@ -1,10 +1,12 @@
 import { Button } from "@sito/ui";
 
+import "./styles.css";
+
 type ChoiceGroupProps<T extends string> = {
   label: string;
   value: T;
   options: ReadonlyArray<{ value: T; label: string }>;
-  disabled: boolean;
+  disabled?: boolean;
   onChange: (value: T) => void;
 };
 
@@ -13,7 +15,7 @@ export function ChoiceGroup<T extends string>({
   label,
   value,
   options,
-  disabled,
+  disabled = false,
   onChange,
 }: ChoiceGroupProps<T>) {
   return (

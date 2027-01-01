@@ -1,6 +1,11 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from "three";
 
-const draw = (
+/**
+ * Square picture that can repeat
+ * @param size - pixels per side
+ * @param paint - draws it
+ */
+export const draw = (
   size: number,
   paint: (context: CanvasRenderingContext2D) => void,
 ): CanvasTexture => {

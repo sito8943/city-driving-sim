@@ -12,10 +12,15 @@
   "pause": {
     "welcome": "City Driving Sim",
     "title": "En pausa",
-    "intro": "Conoce el coche en la pista de pruebas: una vuelta completa, un eslalon, un círculo de derrape, una cuesta y badenes.",
+    "intro": "Conduce por la ciudad, con semáforos, stops y límites de 30 y 50. O conoce el coche en la pista de pruebas.",
     "gearbox": "Q y E mueven la palanca: R, N y D en automático, todas las marchas en manual. En manual, la marcha atrás solo va con la palanca.",
     "drive": "Conducir",
-    "resume": "Continuar"
+    "resume": "Continuar",
+    "place": "Lugar",
+    "places": {
+      "city": "Ciudad",
+      "track": "Pista de pruebas"
+    }
   },
   "controls": {
     "throttle": "Acelerador",
@@ -48,7 +53,10 @@
       "all": "Todas"
     },
     "gearbox": "Cambio",
-    "gearboxes": { "automatic": "Automático", "manual": "Manual" },
+    "gearboxes": {
+      "automatic": "Automático",
+      "manual": "Manual"
+    },
     "aids": "Ayudas",
     "abs": "ABS",
     "tractionControl": "Control de tracción",
@@ -79,7 +87,10 @@
         "label": "Barras estabilizadoras",
         "hint": "Más alto: más plano en curva."
       },
-      "power": { "label": "Par del motor", "hint": "100% son unos 150 CV." },
+      "power": {
+        "label": "Par del motor",
+        "hint": "100% son unos 150 CV."
+      },
       "brakes": {
         "label": "Fuerza de frenado",
         "hint": "Con el pedal a fondo."

@@ -1,3 +1,4 @@
+export { createPlace } from "./createPlace";
 export { DrivingSim } from "./DrivingSim";
 export type { TrackedPose } from "./DrivingSim";
 export {
@@ -10,10 +11,14 @@ export {
   rampProfile,
   ROAD_WIDTH,
   SKID_CIRCLE,
-  SurfaceKind,
   Track,
 } from "./track";
 export type { CornerSign, Rect, TrackSample } from "./track";
+export { PlaceId, SignKind } from "./place";
+export type { DrivingPlace, SpeedNotice } from "./place";
+export { seededRandom } from "./random";
+export { SurfaceKind } from "./surface";
+export * from "./city";
 export { GearboxMode, IDLE_RPM, LIMITER_RPM } from "./powertrain";
 export {
   clamp,

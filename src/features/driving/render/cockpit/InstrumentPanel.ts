@@ -9,7 +9,11 @@ import {
   SRGBColorSpace,
 } from "three";
 
-import { LIMITER_RPM } from "@/features/driving/sim";
+import {
+  LIMITER_RPM,
+  SignKind,
+  type SpeedNotice,
+} from "@/features/driving/sim";
 
 import { CLUSTER } from "./constants";
 import type { DashboardReadings } from "./types";
@@ -80,7 +84,8 @@ export class InstrumentPanel {
       readings.tractionControl,
       readings.stability,
       readings.handbrake,
-      readings.sign?.advisedKmh,
+      readings.notice?.kmh,
+      readings.notice?.kind,
       lit,
     ]);
     // Uploading the picture is slow, so only when something on it changes
@@ -177,7 +182,7 @@ export class InstrumentPanel {
     const middle = WIDTH / 2;
     context.drawImage(this.face, 0, 0);
 
-    const { gear, sign } = readings;
+    const { gear, notice } = readings;
     context.fillStyle = INK;
     context.font = "bold 112px Arial, sans-serif";
     context.fillText(String(Math.round(readings.speed)), middle, 200);
@@ -188,16 +193,7 @@ export class InstrumentPanel {
       330,
     );
 
-    if (sign && lit) {
-      const x = middle + 62;
-      context.fillStyle = readings.tooFast ? AMBER : INK;
-      context.fillRect(x - 62, 264, 124, 124);
-      context.fillStyle = "#0b4ea2";
-      context.fillRect(x - 53, 273, 106, 106);
-      context.fillStyle = INK;
-      context.font = "bold 74px Arial, sans-serif";
-      context.fillText(String(sign.advisedKmh), x, 330);
-    }
+    if (notice && lit) this.drawNotice(notice, readings.tooFast);
 
     const lights: Array<[string, boolean]> = [
       ["ABS", readings.abs],
@@ -210,5 +206,33 @@ export class InstrumentPanel {
       context.fillStyle = on ? AMBER : "#2a3038";
       context.fillText(label, middle + (index - 1.5) * 84, 438);
     });
+  }
+
+  /** Blue square for an advised speed, red ring for a limit */
+  private drawNotice({ kind, kmh }: SpeedNotice, tooFast: boolean): void {
+    const { context } = this;
+    const [x, y] = [WIDTH / 2 + 62, 326];
+    const frame = tooFast ? AMBER : INK;
+    if (kind === SignKind.Limit) {
+      const disc = (radius: number, color: string) => {
+        context.fillStyle = color;
+        context.beginPath();
+        context.arc(x, y, radius, 0, Math.PI * 2);
+        context.fill();
+      };
+      if (tooFast) disc(68, frame);
+      disc(60, "#d3222a");
+      disc(45, INK);
+      context.fillStyle = "#111111";
+      context.font = "bold 56px Arial, sans-serif";
+    } else {
+      context.fillStyle = frame;
+      context.fillRect(x - 62, y - 62, 124, 124);
+      context.fillStyle = "#0b4ea2";
+      context.fillRect(x - 53, y - 53, 106, 106);
+      context.fillStyle = INK;
+      context.font = "bold 74px Arial, sans-serif";
+    }
+    context.fillText(String(kmh), x, y + 4);
   }
 }

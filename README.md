@@ -50,6 +50,6 @@ Wrong names or values are ignored and listed in the browser console.
 ## Roadmap
 
 1. Car and test track (done)
-2. Small city: blocks, traffic lights, signs
+2. Small city: blocks, traffic lights, signs (done)
 3. Traffic and pedestrians
 4. Road rules, missions, cockpit, sound, weather, steering wheel

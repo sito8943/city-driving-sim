@@ -4,6 +4,7 @@ import { Quaternion, Vector3 } from "three";
 import {
   DrivingSim,
   STOCK_SETUP,
+  Track,
   type CarSetup,
   type DriverInput,
 } from "@/features/driving/sim";
@@ -22,8 +23,8 @@ export const pedals = (input: Partial<DriverInput> = {}): DriverInput => ({
 });
 
 /** Stock car at the start of the 290 m straight */
-export const createSim = (setup: Partial<CarSetup> = {}): DrivingSim => {
-  const sim = new DrivingSim(RAPIER, { ...STOCK_SETUP, ...setup });
+export const createSim = (setup: Partial<CarSetup> = {}): DrivingSim<Track> => {
+  const sim = new DrivingSim(RAPIER, { ...STOCK_SETUP, ...setup }, new Track());
   sim.vehicle.reset({
     position: new Vector3(0, 0, -148),
     rotation: new Quaternion(),

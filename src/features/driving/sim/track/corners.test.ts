@@ -51,16 +51,16 @@ describe("corner signs", () => {
     const at = (index: number, direction = 1) => {
       const { point, left } = track.samples[index];
       const heading = new Vector3(-left.z, 0, left.x);
-      return track.signAt(point, heading.multiplyScalar(direction));
+      return track.noticeAt(point, heading.multiplyScalar(direction));
     };
     const [first] = track.corners;
     expect(at(first.start - 150)).toBeUndefined();
-    expect(at(first.start - 100)?.advisedKmh).toBe(50);
-    expect(at(first.end - 30)?.advisedKmh).toBe(50);
+    expect(at(first.start - 100)?.kmh).toBe(50);
+    expect(at(first.end - 30)?.kmh).toBe(50);
     expect(at(first.start, -1)).toBeUndefined();
     // Between a 40 corner and the 60 sign that follows, 40 still counts
-    expect(at(track.corners[4].end - 5)?.advisedKmh).toBe(40);
-    expect(track.signAt(new Vector3(60, 0, -60), new Vector3(0, 0, 1))).toBe(
+    expect(at(track.corners[4].end - 5)?.kmh).toBe(40);
+    expect(track.noticeAt(new Vector3(60, 0, -60), new Vector3(0, 0, 1))).toBe(
       undefined,
     );
   });

@@ -12,10 +12,15 @@
   "pause": {
     "welcome": "City Driving Sim",
     "title": "Paused",
-    "intro": "Get to know the car on the test track: a full lap, a slalom, a skid circle, a hill and speed bumps.",
+    "intro": "Drive in the city, with traffic lights, stop signs and limits of 30 and 50. Or get to know the car on the test track.",
     "gearbox": "Q and E move the lever: R, N and D in automatic, every gear in manual. In manual, reverse is only on the lever.",
     "drive": "Drive",
-    "resume": "Resume"
+    "resume": "Resume",
+    "place": "Place",
+    "places": {
+      "city": "City",
+      "track": "Test track"
+    }
   },
   "controls": {
     "throttle": "Throttle",
@@ -42,9 +47,16 @@
     "locked": "Greyed out settings are fixed by the car-flags.json file.",
     "stock": "Back to stock",
     "layout": "Driven wheels",
-    "layouts": { "front": "Front", "rear": "Rear", "all": "All" },
+    "layouts": {
+      "front": "Front",
+      "rear": "Rear",
+      "all": "All"
+    },
     "gearbox": "Gearbox",
-    "gearboxes": { "automatic": "Automatic", "manual": "Manual" },
+    "gearboxes": {
+      "automatic": "Automatic",
+      "manual": "Manual"
+    },
     "aids": "Driver aids",
     "abs": "ABS",
     "tractionControl": "Traction control",
@@ -75,8 +87,14 @@
         "label": "Anti-roll bars",
         "hint": "Higher: flatter in corners."
       },
-      "power": { "label": "Engine torque", "hint": "100% is about 150 hp." },
-      "brakes": { "label": "Brake force", "hint": "At full pedal." },
+      "power": {
+        "label": "Engine torque",
+        "hint": "100% is about 150 hp."
+      },
+      "brakes": {
+        "label": "Brake force",
+        "hint": "At full pedal."
+      },
       "brakeBias": {
         "label": "Front brake share",
         "hint": "Lower: the rear can lock and slide out."

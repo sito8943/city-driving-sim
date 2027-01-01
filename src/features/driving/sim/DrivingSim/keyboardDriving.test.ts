@@ -18,7 +18,7 @@ beforeAll(initPhysics);
 describe("keyboard driving", () => {
   it("keeps a brisk lap on the road", () => {
     const sim = createSim();
-    const lap = sim.track.samples.map(({ point }) => point);
+    const lap = sim.place.samples.map(({ point }) => point);
     const { seconds, worstError } = followPath(sim, lap, 0.5 * 9.81, 36);
     expect(seconds).toBeLessThan(90);
     expect(worstError).toBeLessThan(2.5);
@@ -37,14 +37,14 @@ describe("keyboard driving", () => {
     });
     followPath(sim, path, 9, 35 / 3.6);
     sim.conePoses.forEach(({ position }, index) =>
-      expect(position.distanceTo(sim.track.cones[index])).toBeLessThan(0.1),
+      expect(position.distanceTo(sim.place.cones[index])).toBeLessThan(0.1),
     );
   });
 
   it("runs less wide with stability control when the throttle stays down", () => {
     const runWide = (stability: boolean) => {
       const sim = createSim({ stability });
-      const lap = sim.track.samples.map(({ point }) => point);
+      const lap = sim.place.samples.map(({ point }) => point);
       // Last corner, 50 m radius, taken from 70 km/h without lifting
       const path = lap.slice(-200, -40);
       const along = path[1].clone().sub(path[0]).normalize();

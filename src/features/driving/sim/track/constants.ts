@@ -1,4 +1,4 @@
-import { SurfaceKind, type Ramp, type Rect, type Surface } from "./types";
+import type { Ramp, Rect } from "./types";
 
 export const ROAD_WIDTH = 10;
 export const KERB_WIDTH = 0.7;
@@ -57,17 +57,3 @@ export const SPEED_BUMPS: readonly Ramp[] = [0, 12, 24].map((offset) => ({
 
 export const SLALOM = { x: 38, fromZ: -128, step: 18, count: 6 };
 export const SKID_CIRCLE = { x: 70, z: -95, radius: 20, cones: 16 };
-
-export const SURFACES: Record<SurfaceKind, Surface> = {
-  [SurfaceKind.Asphalt]: {
-    kind: SurfaceKind.Asphalt,
-    grip: 1,
-    rollingDrag: 0.012,
-  },
-  [SurfaceKind.Kerb]: { kind: SurfaceKind.Kerb, grip: 0.9, rollingDrag: 0.02 },
-  [SurfaceKind.Grass]: {
-    kind: SurfaceKind.Grass,
-    grip: 0.5,
-    rollingDrag: 0.07,
-  },
-};

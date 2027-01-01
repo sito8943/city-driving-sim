@@ -9,7 +9,7 @@ import {
   tireForce,
   type TireMotion,
 } from "@/features/driving/sim/tire";
-import type { SurfaceLookup } from "@/features/driving/sim/track";
+import type { SurfaceLookup } from "@/features/driving/sim/surface";
 
 import {
   ABS_RATE,

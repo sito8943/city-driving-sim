@@ -28,13 +28,14 @@ import {
   RAMPS,
   rampProfile,
   ROAD_WIDTH,
+  seededRandom,
   SKID_CIRCLE,
   type Rect,
   type Track,
   type TrackSample,
 } from "@/features/driving/sim";
 
-import { ribbon, seededRandom } from "./geometry";
+import { ribbon } from "./geometry";
 import { createSigns } from "./signs";
 import { kerbTexture, speckledTexture } from "./textures";
 

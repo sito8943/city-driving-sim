@@ -1,25 +1,26 @@
 import { useTranslation } from "react-i18next";
 
+import type { SpeedNotice } from "@/features/driving/sim";
+
 import "./styles.css";
 
-type SpeedSignProps = { advised: number | undefined; over: boolean };
+type SpeedSignProps = { notice: SpeedNotice | undefined; over: boolean };
 
-/** Last advised speed sign, like the one cars repeat on the dashboard */
-function SpeedSign({ advised, over }: SpeedSignProps) {
+/** Speed sign in force, like the one cars repeat on the dashboard */
+function SpeedSign({ notice, over }: SpeedSignProps) {
   const { t } = useTranslation();
-  if (advised === undefined)
-    return <div className="speed-sign empty" aria-hidden="true" />;
+  if (!notice) return <div className="speed-sign empty" aria-hidden="true" />;
 
   return (
     <div
-      className={`speed-sign ${over ? "over" : ""}`}
+      className={`speed-sign ${notice.kind} ${over ? "over" : ""}`}
       role="img"
       aria-label={t(
-        over ? "_accessibility:tooFast" : "_accessibility:advisedSpeed",
-        { speed: advised },
+        `_accessibility:${over ? "tooFast" : "speedSign"}.${notice.kind}`,
+        { speed: notice.kmh },
       )}
     >
-      {advised}
+      {notice.kmh}
     </div>
   );
 }
