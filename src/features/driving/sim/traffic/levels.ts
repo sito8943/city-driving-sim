@@ -26,7 +26,9 @@ type Stock = Record<
   | "forgetSignals"
   | "amberBrake"
   | "overtake"
-  | "overtakeGap",
+  | "overtakeGap"
+  | "wander"
+  | "turnWide",
   number
 >;
 
@@ -57,6 +59,10 @@ const levelOptions = (stock: Stock) =>
     overtake: number(stock.overtake, 0, 50),
     /** Time left to the cars of that lane (s) */
     overtakeGap: number(stock.overtakeGap, 0.1, 10),
+    /** Strays this far from the middle of the lane (m) */
+    wander: number(stock.wander, 0, 0.6),
+    /** Turns too wide, or cuts the corner when it is negative (m) */
+    turnWide: number(stock.turnWide, -0.8, 0.8),
   }) as const;
 
 export const LEVEL_OPTIONS = {
@@ -77,6 +83,8 @@ export const LEVEL_OPTIONS = {
     // Stays where it is
     overtake: 50,
     overtakeGap: 4,
+    wander: 0.28,
+    turnWide: 0.5,
   }),
   normals: levelOptions({
     share: 5,
@@ -94,6 +102,8 @@ export const LEVEL_OPTIONS = {
     amberBrake: 3.5,
     overtake: 4,
     overtakeGap: 2,
+    wander: 0.09,
+    turnWide: 0.12,
   }),
   skilled: levelOptions({
     share: 2,
@@ -111,6 +121,8 @@ export const LEVEL_OPTIONS = {
     amberBrake: 3,
     overtake: 2,
     overtakeGap: 1.6,
+    wander: 0.03,
+    turnWide: 0,
   }),
   reckless: levelOptions({
     share: 1,
@@ -128,6 +140,8 @@ export const LEVEL_OPTIONS = {
     amberBrake: 2.2,
     overtake: 1,
     overtakeGap: 0.6,
+    wander: 0.12,
+    turnWide: -0.6,
   }),
 } as const;
 

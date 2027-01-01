@@ -8,6 +8,7 @@
 - Cars drive in and out of the city, get on the highway by the ramps, keep right, pass on the left and make room for others
 - `game-config.json`: section `highway`
 - Drivers of four levels: rookies with an L on the car, normal, skilled and reckless. `game-config.json` sets how many there are of each, and their habits
+- Other drivers are not perfect: rookies wander in their lane and turn wide, reckless drivers cut corners
 - Cars change lane on avenues to overtake
 - Sound, made by code without audio files: engine, tires that roll and squeal, wind, turn signals and hits
 - Other cars are heard where they are, and change pitch as they pass
@@ -18,10 +19,15 @@
 ### Performance
 
 - Everything that stands still is a few solids for the physics engine: a step of an empty city takes a ninth of the time
+- Mirrors show up to 600 m and leave out signs and other small things, so each one costs about half on the highway. `mirrorDistance` in `game-config.json` changes it
 
 ### Fixes
 
 - Drivers who wait to turn left go at amber, once the others stop, instead of waiting for several lights
+- Both mirrors are drawn in every picture. They took turns, so each one moved at half the speed
+- The steering wheel on the dashboard turns smoothly, without jumps
+- Drivers brake for a car that is moving into their lane before it is in front of them
+- Cars that change lane where the road is slanted no longer skip forward
 
 ## 0.3.0 - 2027-01-01
 

@@ -2,6 +2,7 @@ import { PerspectiveCamera, Vector3, type Object3D } from "three";
 
 import { DRIVER_EYE } from "../cockpit";
 import { STOCK_CAMERA, type CameraOptions } from "../options";
+import { DETAIL_LAYER } from "../visibility";
 
 export const CameraView = {
   Chase: "chase",
@@ -36,6 +37,10 @@ export class ChaseCamera {
   private readonly forward = new Vector3();
   private height = 0;
   private snap = true;
+
+  constructor() {
+    this.camera.layers.enable(DETAIL_LAYER);
+  }
 
   next(): void {
     this.view = VIEWS[(VIEWS.indexOf(this.view) + 1) % VIEWS.length];

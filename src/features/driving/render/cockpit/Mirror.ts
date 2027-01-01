@@ -67,8 +67,11 @@ export class Mirror {
     this.glass.needsUpdate = true;
   }
 
-  /** @param car - car model, already placed for this frame */
-  follow(car: Object3D): void {
+  /**
+   * @param car - car model, already placed for this frame
+   * @param distance - farther than this it shows nothing (m)
+   */
+  follow(car: Object3D, distance: number): void {
     const { from, towards } = this.options;
     const { camera } = this;
     camera.position.copy(from).applyQuaternion(car.quaternion);
@@ -76,6 +79,9 @@ export class Mirror {
     camera.up.set(0, 1, 0).applyQuaternion(car.quaternion);
     this.look.copy(towards).applyQuaternion(car.quaternion);
     camera.lookAt(this.look.add(camera.position));
+    if (camera.far === distance) return;
+    camera.far = distance;
+    camera.updateProjectionMatrix();
   }
 
   /**

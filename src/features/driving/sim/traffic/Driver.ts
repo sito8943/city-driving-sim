@@ -4,6 +4,7 @@ import {
   type DriverLevels,
   type LevelOptions,
 } from "./levels";
+import { HumanError } from "./HumanError";
 import type { TrafficOptions } from "./options";
 
 type DriverRules = Readonly<DriverLevels> & {
@@ -21,6 +22,8 @@ export class Driver {
   private readonly rules: DriverRules;
   /** Looked up every time the driver thinks: it is asked for all the time */
   level: DriverLevel;
+  /** How it strays from its line */
+  readonly error: HumanError;
   private thoughts: Thought[] = [];
   private hesitated = 0;
 
@@ -34,6 +37,7 @@ export class Driver {
     this.lot = lot;
     this.temper = temper;
     this.level = levelFor(lot, rules);
+    this.error = new HumanError(() => this.habits, (lot * 7 + temper) % 1);
   }
 
   get habits(): Readonly<LevelOptions> {
@@ -108,6 +112,7 @@ export class Driver {
   forget(): void {
     this.thoughts = [];
     this.hesitated = 0;
+    this.error.forget();
   }
 
   private notice(wanted: number, seconds: number): number {

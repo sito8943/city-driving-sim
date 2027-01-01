@@ -7,6 +7,7 @@
     "carDistance": 400,
     "peopleDistance": 170,
     "detailDistance": 260,
+    "mirrorDistance": 600,
     "cityShadows": 76,
     "trackShadows": 38,
     "shadowDetail": 27,
@@ -155,7 +156,9 @@
     "forgetSignals": 0.35,
     "amberBrake": 4.5,
     "overtake": 50,
-    "overtakeGap": 4
+    "overtakeGap": 4,
+    "wander": 0.28,
+    "turnWide": 0.5
   },
   "normals": {
     "share": 5,
@@ -172,7 +175,9 @@
     "forgetSignals": 0.05,
     "amberBrake": 3.5,
     "overtake": 4,
-    "overtakeGap": 2
+    "overtakeGap": 2,
+    "wander": 0.09,
+    "turnWide": 0.12
   },
   "skilled": {
     "share": 2,
@@ -189,7 +194,9 @@
     "forgetSignals": 0,
     "amberBrake": 3,
     "overtake": 2,
-    "overtakeGap": 1.6
+    "overtakeGap": 1.6,
+    "wander": 0.03,
+    "turnWide": 0
   },
   "reckless": {
     "share": 1,
@@ -206,7 +213,9 @@
     "forgetSignals": 0.7,
     "amberBrake": 2.2,
     "overtake": 1,
-    "overtakeGap": 0.6
+    "overtakeGap": 0.6,
+    "wander": 0.12,
+    "turnWide": -0.6
   },
   "pedestrians": {
     "people": 80,

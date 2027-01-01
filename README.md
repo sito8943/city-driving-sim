@@ -53,7 +53,7 @@ Wrong names or values are ignored and listed in the browser console.
 
 ### Everything else: `game-config.json`
 
-`public/game-config.json` holds the 187 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
+`public/game-config.json` holds the 196 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
 
 | Section                                     | What it controls                                              | Example                    |
 | ------------------------------------------- | ------------------------------------------------------------- | -------------------------- |
@@ -77,14 +77,14 @@ The picture loses sharpness on its own when a device cannot reach `targetFps`, a
 
 ### Drivers
 
-| Level      | How they drive                                                                                               |
-| ---------- | ------------------------------------------------------------------------------------------------------------ |
-| `rookies`  | Green L on the back. Slow, big gaps, late and hard braking, takes long to get going, often forgets to signal |
-| `normals`  | Keeps the limit and the distance, signals, overtakes now and then                                            |
-| `skilled`  | Smooth, gets going at once, always signals, overtakes early                                                  |
-| `reckless` | 35% over the limit, close behind you, goes on at amber, rolls over stop signs, seldom signals, cuts in       |
+| Level      | How they drive                                                                                                                                       |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rookies`  | Green L on the back. Slow, big gaps, late and hard braking, takes long to get going, often forgets to signal, wanders in its lane and turns too wide |
+| `normals`  | Keeps the limit and the distance, signals, overtakes now and then                                                                                    |
+| `skilled`  | Smooth, gets going at once, always signals, overtakes early, stays on its line                                                                       |
+| `reckless` | 35% over the limit, close behind you, goes on at amber, rolls over stop signs, seldom signals, cuts in, cuts corners                                 |
 
-`share` says how many there are of each, compared with the others. For a city of bad drivers, set it to 0 in all but `reckless`. Most other numbers multiply the same number of `traffic`.
+`share` says how many there are of each, compared with the others. For a city of bad drivers, set it to 0 in all but `reckless`. `wander` and `turnWide` are in meters: how far they stray in the lane, and how wide they turn (negative cuts the corner). Most other numbers multiply the same number of `traffic`.
 
 ## Highway
 

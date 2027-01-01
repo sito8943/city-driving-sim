@@ -51,6 +51,9 @@ export type TrafficRules = Readonly<DriverLevels> & {
   turnSignals: Readonly<SignalOptions>;
 };
 
+/** What a driver has to keep away from, and how fast it gets away */
+type Obstacle = { gap: number; speed: number; person?: boolean };
+
 /** A car seen from above is three circles in a row */
 const CIRCLES = [-1.4, 0, 1.4];
 const CIRCLE_RADIUS = 0.9;
@@ -308,7 +311,7 @@ export class Traffic {
         pressure,
         closeness(crossing + 0.5, 0, LINE_SPACE, lineHeadway),
       );
-    const obstacle = this.obstacleAhead(car);
+    const obstacle = this.closer(this.obstacleAhead(car), this.movingIn(car));
     if (obstacle)
       pressure = Math.max(
         pressure,
@@ -337,7 +340,7 @@ export class Traffic {
   /** Changes lane on an avenue when somebody is in the way */
   private overtake(
     car: TrafficCar,
-    obstacle: { gap: number; speed: number; person?: boolean } | undefined,
+    obstacle: Obstacle | undefined,
     seconds: number,
   ): void {
     const { leg, speed, driver } = car;
@@ -374,7 +377,7 @@ export class Traffic {
   private changeStrip(
     car: TrafficCar,
     strip: Strip,
-    obstacle: { gap: number; speed: number } | undefined,
+    obstacle: Obstacle | undefined,
     seconds: number,
   ): void {
     if (car.changing) return;
@@ -586,10 +589,27 @@ export class Traffic {
     return false;
   }
 
+  private closer(one: Obstacle | undefined, other: Obstacle | undefined) {
+    if (!one || !other) return one ?? other;
+    return one.gap <= other.gap ? one : other;
+  }
+
+  /** Somebody on the way into this lane, seen before it is in front */
+  private movingIn(car: TrafficCar): Obstacle | undefined {
+    let found: Obstacle | undefined;
+    for (const other of this.cars) {
+      if (other === car || other.leg !== car.leg || !other.changing) continue;
+      const ahead = other.at - car.at;
+      // Side by side, braking would only make both wait for each other
+      if (ahead < CAR.halfLength) continue;
+      const gap = Math.max(0.1, ahead - CAR.halfLength * 2);
+      if (!found || gap < found.gap) found = { gap, speed: other.speed };
+    }
+    return found;
+  }
+
   /** Closest thing in the way, whoever it is */
-  private obstacleAhead(
-    car: TrafficCar,
-  ): { gap: number; speed: number; person?: boolean } | undefined {
+  private obstacleAhead(car: TrafficCar): Obstacle | undefined {
     const horizon = CAR.halfLength + 8 + car.speed * 4;
     const users: RoadUser[] = [this.player, ...this.cars].filter(
       (other) => other !== car && apart(car, other) < horizon + 4,

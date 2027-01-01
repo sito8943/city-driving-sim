@@ -6,6 +6,7 @@ import {
   type Material,
 } from "three";
 
+import { DETAIL_LAYER } from "./constants";
 import { CulledInstances } from "./CulledInstances";
 import { sortVisible } from "./sortVisible";
 import type { Visibility } from "./Visibility";
@@ -45,6 +46,7 @@ export class StaticInstances extends CulledInstances {
     this.places = places;
     this.colors = colors;
     this.small = small;
+    if (small) this.layers.set(DETAIL_LAYER);
     geometry.computeBoundingSphere();
     const sphere = geometry.boundingSphere;
     if (!sphere) throw new Error("A shape without size cannot be placed");

@@ -41,6 +41,7 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 ## Drivers
 
 - `sim/traffic/levels.ts` has the habits of each level. Traffic code asks `car.driver`, never `TRAFFIC_OPTIONS`, for anything a level can change.
+- `HumanError` moves a car off its line by the road driven, never by time: a car that stands still must not slide sideways.
 - Whoever is inside a junction must hold its way (`car.holding`), or others drive into it.
 - Tests about obeying rules use normal drivers only (`withTraffic` default).
 
@@ -54,7 +55,7 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 ## Drawing only what is seen
 
 - Anything repeated uses `render/visibility`: `StaticInstances` for what never moves, `CulledInstances` + `sortVisible` for what does. Copies change place every frame, so matrix and color are written together.
-- A new camera (mirror, map) has to be in the list given to `Visibility.update`, or things disappear from it.
+- A new camera (mirror, map) has to be in the list given to `Visibility.update`, or things disappear from it. To show small things too, it enables `DETAIL_LAYER`; mirrors do not, they are drawn in every picture and must stay cheap.
 - Pixels cost more than triangles here. Solid things in front are drawn first, ground and sky last (`renderOrder`).
 
 ## Sound

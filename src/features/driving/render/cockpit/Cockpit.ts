@@ -13,6 +13,7 @@ import {
 import { MASS_HEIGHT, type Vehicle } from "@/features/driving/sim";
 
 import { BODY_SHIFT, createPaint, type CarModel } from "../car";
+import { Follower } from "../smoothing";
 import {
   CLUSTER,
   DOOR_MIRROR,
@@ -26,13 +27,16 @@ import { Mirror } from "./Mirror";
 import { createInterior, createSteeringWheel } from "./parts";
 import type { DashboardReadings } from "./types";
 
+/** How tightly the drawn wheel follows the real one (1/s) */
+const HANDS = 28;
+
 /** What the driver sees: dashboard, steering wheel, mirrors and bonnet */
 export class Cockpit {
   readonly root = new Group();
   private readonly panel = new InstrumentPanel();
   private readonly steeringWheel = createSteeringWheel();
+  private readonly hands = new Follower(HANDS);
   private readonly mirrors: Mirror[];
-  private turn = 0;
   private mirrorsOn = true;
 
   constructor() {
@@ -46,13 +50,19 @@ export class Cockpit {
    * @param vehicle - car state, for needles and steering wheel
    * @param readings - lights, gear and sign
    * @param mirrorsOn - draw the mirrors, which costs some speed
+   * @param elapsed - time since the last frame (s)
    */
   update(
     vehicle: Vehicle,
     readings: DashboardReadings,
     mirrorsOn: boolean,
+    elapsed: number,
   ): void {
-    this.steeringWheel.rotation.z = vehicle.steerAngle * STEERING_WHEEL.ratio;
+    // Physics moves in steps that do not match the pictures
+    this.steeringWheel.rotation.z = this.hands.follow(
+      vehicle.steerAngle * STEERING_WHEEL.ratio,
+      elapsed,
+    );
     this.panel.update(
       vehicle.powertrain.rpm,
       vehicle.forwardSpeed * 3.6,
@@ -63,21 +73,21 @@ export class Cockpit {
   }
 
   /**
-   * Chooses the mirror of this frame: one at a time, in turns
    * @param car - car model, already placed for this frame
-   * @returns its camera, or undefined when mirrors are off
+   * @param distance - farther than this they show nothing (m)
+   * @returns cameras of the mirrors, or none when they are off
    */
-  aimMirror(car: CarModel): Camera | undefined {
-    if (!this.mirrorsOn) return undefined;
-    this.turn = (this.turn + 1) % this.mirrors.length;
-    const mirror = this.mirrors[this.turn];
-    mirror.follow(car.root);
-    return mirror.camera;
+  aimMirrors(car: CarModel, distance: number): Camera[] {
+    if (!this.mirrorsOn) return [];
+    return this.mirrors.map((mirror) => {
+      mirror.follow(car.root, distance);
+      return mirror.camera;
+    });
   }
 
   /**
-   * Draws the mirror chosen for this frame. Call after the main picture, so the
-   * shadows are already done
+   * Draws every mirror in every frame: in turns they would look choppy. Call
+   * after the main picture, so the shadows are already done
    */
   renderMirrors(renderer: WebGLRenderer, scene: Scene, car: CarModel): void {
     if (!this.mirrorsOn) return;
@@ -86,7 +96,7 @@ export class Cockpit {
     // Mirrors show the car from outside: its flank, and no dashboard
     this.root.visible = false;
     car.shellVisible = true;
-    this.mirrors[this.turn].render(renderer, scene);
+    for (const mirror of this.mirrors) mirror.render(renderer, scene);
     car.shellVisible = false;
     this.root.visible = true;
     renderer.shadowMap.autoUpdate = autoUpdate;

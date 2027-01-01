@@ -83,6 +83,8 @@ describe("visibility", () => {
       mesh.getColorAt(slot, color);
       expect(color.getHex()).toBe(colors[item].getHex());
     });
+    // Left out of cameras that did not ask for small things, like mirrors
+    expect(mesh.layers.test(new PerspectiveCamera().layers)).toBe(false);
     mesh.cull(visibility, 5);
     expect(mesh.visible).toBe(false);
   });

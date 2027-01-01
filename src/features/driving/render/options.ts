@@ -12,6 +12,8 @@ export const GRAPHICS_OPTIONS = {
   carDistance: number(400, 50, 2000),
   peopleDistance: number(170, 20, 2000),
   detailDistance: number(260, 30, 2000),
+  /** How far the mirrors show (m) */
+  mirrorDistance: number(600, 50, 2000),
   /** Shadows are drawn this far around the car (m) */
   cityShadows: number(76, 15, 300),
   trackShadows: number(38, 15, 300),

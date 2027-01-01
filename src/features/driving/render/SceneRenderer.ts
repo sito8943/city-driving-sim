@@ -196,7 +196,7 @@ export class SceneRenderer {
     const { inside } = this.chaseCamera;
     this.car.shellVisible = !inside;
     this.cockpit.root.visible = inside;
-    if (inside) this.cockpit.update(vehicle, readings, mirrors);
+    if (inside) this.cockpit.update(vehicle, readings, mirrors, elapsed);
     this.hideUnseen(sim, elapsed);
     this.renderer.render(this.scene, this.chaseCamera.camera);
     if (inside) this.cockpit.renderMirrors(this.renderer, this.scene, this.car);
@@ -214,8 +214,8 @@ export class SceneRenderer {
   private hideUnseen(sim: DrivingSim, elapsed: number): void {
     const { graphics, visibility, cockpit, chaseCamera, car } = this;
     const cameras: Camera[] = [chaseCamera.camera];
-    const mirror = chaseCamera.inside ? cockpit.aimMirror(car) : undefined;
-    if (mirror) cameras.push(mirror);
+    if (chaseCamera.inside)
+      cameras.push(...cockpit.aimMirrors(car, graphics.mirrorDistance));
     visibility.update(cameras, this.sun);
     for (const things of this.repeated)
       things.cull(visibility, graphics.detailDistance);

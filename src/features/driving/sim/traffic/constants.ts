@@ -100,6 +100,18 @@ export const CITY_RETURN = 130;
 /** The city can have this many cars less or more than it should */
 export const CITY_SPARE = 2;
 
+/** How drivers stray from their line, along the road (m) */
+export const WOBBLE = {
+  /** From one swing to the next, slow and quick */
+  long: 140,
+  short: 53,
+  /** Errors in a turn start this far ahead, and end after it */
+  ahead: 2.5,
+  recover: 12,
+  /** Share of the error in right turns, where the kerb is close */
+  nearKerb: 0.6,
+} as const;
+
 /** Distance kept to people who walk on the road (m) */
 export const PERSON_SPACE = 1.3;
 
