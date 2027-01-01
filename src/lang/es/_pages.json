@@ -1,0 +1,89 @@
+{
+  "status": {
+    "loading": "Cargando el simulador…",
+    "failed": "El simulador no pudo arrancar",
+    "failedHint": "Necesita WebGL 2. Comprueba que la aceleración por hardware está activa en el navegador y vuelve a intentarlo.",
+    "retry": "Reintentar"
+  },
+  "notFound": {
+    "title": "Esta página no existe",
+    "back": "Volver a la pista"
+  },
+  "pause": {
+    "welcome": "City Driving Sim",
+    "title": "En pausa",
+    "intro": "Conoce el coche en la pista de pruebas: una vuelta completa, un eslalon, un círculo de derrape, una cuesta y badenes.",
+    "gearbox": "Q y E mueven la palanca. En automático pasan por R, N y D; para ir marcha atrás, detente antes. También funciona con mando.",
+    "drive": "Conducir",
+    "resume": "Continuar"
+  },
+  "controls": {
+    "throttle": "Acelerador",
+    "brake": "Freno",
+    "steer": "Volante",
+    "handbrake": "Freno de mano",
+    "shift": "Bajar / subir marcha",
+    "camera": "Cambiar cámara",
+    "tuning": "Ajustes del coche",
+    "reset": "Volver a la salida",
+    "pause": "Pausa"
+  },
+  "hud": {
+    "abs": "ABS",
+    "tractionControl": "TC",
+    "handbrake": "P",
+    "lateral": "En curva",
+    "forward": "Acel. / freno"
+  },
+  "tuning": {
+    "title": "Ajustes del coche",
+    "stock": "Volver a serie",
+    "layout": "Ruedas motrices",
+    "layouts": {
+      "front": "Delanteras",
+      "rear": "Traseras",
+      "all": "Todas"
+    },
+    "gearbox": "Cambio",
+    "gearboxes": { "automatic": "Automático", "manual": "Manual" },
+    "aids": "Ayudas",
+    "abs": "ABS",
+    "tractionControl": "Control de tracción",
+    "sections": {
+      "tires": "Neumáticos y dirección",
+      "suspension": "Suspensión",
+      "engine": "Motor y frenos"
+    },
+    "settings": {
+      "grip": {
+        "label": "Agarre",
+        "hint": "70% se parece a asfalto mojado."
+      },
+      "steeringSpeed": {
+        "label": "Velocidad del volante",
+        "hint": "Lo rápido que gira con las teclas."
+      },
+      "springs": {
+        "label": "Dureza de muelles",
+        "hint": "Más alto: cabecea y se inclina menos, más seco en badenes."
+      },
+      "dampers": {
+        "label": "Amortiguadores",
+        "hint": "Más bajo: el coche sigue rebotando."
+      },
+      "antiRoll": {
+        "label": "Barras estabilizadoras",
+        "hint": "Más alto: más plano en curva."
+      },
+      "power": { "label": "Par del motor", "hint": "100% son unos 150 CV." },
+      "brakes": {
+        "label": "Fuerza de frenado",
+        "hint": "Con el pedal a fondo."
+      },
+      "brakeBias": {
+        "label": "Reparto de freno delantero",
+        "hint": "Más bajo: la trasera puede bloquear y deslizar."
+      }
+    }
+  }
+}

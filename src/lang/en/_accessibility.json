@@ -1,0 +1,10 @@
+{
+  "view": "3D view of the car and the test track",
+  "gauge": "{{speed}} km/h, gear {{gear}}",
+  "tires": "Load and grip of each tire",
+  "dashboard": "Dashboard",
+  "actions": "Simulator actions",
+  "closeTuning": "Close car setup",
+  "resume": "Close and drive",
+  "language": "Language"
+}

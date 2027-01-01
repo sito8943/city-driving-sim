@@ -1,0 +1,9 @@
+@reference "@/styles/global.css";
+
+.not-found {
+  @apply flex h-full flex-col items-center justify-center gap-6 p-6 text-center;
+}
+
+.not-found h1 {
+  @apply text-2xl;
+}

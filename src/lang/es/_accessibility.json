@@ -1,0 +1,10 @@
+{
+  "view": "Vista 3D del coche y la pista de pruebas",
+  "gauge": "{{speed}} km/h, marcha {{gear}}",
+  "tires": "Carga y agarre de cada rueda",
+  "dashboard": "Cuadro de mandos",
+  "actions": "Acciones del simulador",
+  "closeTuning": "Cerrar ajustes del coche",
+  "resume": "Cerrar y conducir",
+  "language": "Idioma"
+}

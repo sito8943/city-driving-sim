@@ -1,0 +1,82 @@
+{
+  "status": {
+    "loading": "Loading the simulator…",
+    "failed": "The simulator could not start",
+    "failedHint": "It needs WebGL 2. Check that hardware acceleration is on in your browser, then try again.",
+    "retry": "Try again"
+  },
+  "notFound": {
+    "title": "This page does not exist",
+    "back": "Back to the track"
+  },
+  "pause": {
+    "welcome": "City Driving Sim",
+    "title": "Paused",
+    "intro": "Get to know the car on the test track: a full lap, a slalom, a skid circle, a hill and speed bumps.",
+    "gearbox": "Q and E move the lever. In automatic they go through R, N and D; to reverse, stop first. A gamepad works too.",
+    "drive": "Drive",
+    "resume": "Resume"
+  },
+  "controls": {
+    "throttle": "Throttle",
+    "brake": "Brake",
+    "steer": "Steer",
+    "handbrake": "Handbrake",
+    "shift": "Gear down / up",
+    "camera": "Change camera",
+    "tuning": "Car setup",
+    "reset": "Back to start",
+    "pause": "Pause"
+  },
+  "hud": {
+    "abs": "ABS",
+    "tractionControl": "TC",
+    "handbrake": "P",
+    "lateral": "Cornering",
+    "forward": "Accel / brake"
+  },
+  "tuning": {
+    "title": "Car setup",
+    "stock": "Back to stock",
+    "layout": "Driven wheels",
+    "layouts": { "front": "Front", "rear": "Rear", "all": "All" },
+    "gearbox": "Gearbox",
+    "gearboxes": { "automatic": "Automatic", "manual": "Manual" },
+    "aids": "Driver aids",
+    "abs": "ABS",
+    "tractionControl": "Traction control",
+    "sections": {
+      "tires": "Tires and steering",
+      "suspension": "Suspension",
+      "engine": "Engine and brakes"
+    },
+    "settings": {
+      "grip": {
+        "label": "Tire grip",
+        "hint": "70% is close to wet asphalt."
+      },
+      "steeringSpeed": {
+        "label": "Steering speed",
+        "hint": "How fast the wheel turns with the keys."
+      },
+      "springs": {
+        "label": "Spring stiffness",
+        "hint": "Higher: less dive and roll, harsher over bumps."
+      },
+      "dampers": {
+        "label": "Dampers",
+        "hint": "Lower: the car keeps bouncing."
+      },
+      "antiRoll": {
+        "label": "Anti-roll bars",
+        "hint": "Higher: flatter in corners."
+      },
+      "power": { "label": "Engine torque", "hint": "100% is about 150 hp." },
+      "brakes": { "label": "Brake force", "hint": "At full pedal." },
+      "brakeBias": {
+        "label": "Front brake share",
+        "hint": "Lower: the rear can lock and slide out."
+      }
+    }
+  }
+}

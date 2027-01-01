@@ -1,0 +1,21 @@
+@reference "@/styles/global.css";
+
+.tire-grid {
+  @apply grid grid-cols-2 gap-x-6 gap-y-2;
+}
+
+.tire {
+  @apply h-11 w-5 overflow-hidden rounded-sm bg-border sm:h-7 sm:w-4;
+}
+
+.tire-load {
+  @apply size-full origin-bottom bg-text-primary;
+}
+
+.tire-load.limit {
+  @apply bg-hover-quaternary;
+}
+
+.tire-load.sliding {
+  @apply bg-hover-secondary;
+}

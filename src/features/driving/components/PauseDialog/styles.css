@@ -1,0 +1,25 @@
+@reference "@/styles/global.css";
+
+.pause {
+  @apply flex flex-col gap-4;
+}
+
+.pause-controls > div {
+  @apply flex items-center justify-between gap-4 border-b border-border py-1.5;
+}
+
+.pause-controls kbd {
+  @apply rounded-sm bg-base-dark px-2 py-0.5 text-sm text-text;
+}
+
+.pause-note {
+  @apply text-sm text-text-muted;
+}
+
+.pause-actions {
+  @apply flex items-center justify-between gap-4;
+}
+
+.pause-languages {
+  @apply flex gap-1;
+}

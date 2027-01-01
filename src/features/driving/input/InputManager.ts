@@ -1,0 +1,119 @@
+import { clamp, type DriverInput } from "@/features/driving/sim";
+
+import { KEYS, PAD_BUTTONS, PEDAL_RATE, STICK_DEADZONE } from "./constants";
+import type { DriverCommand, KeyAction } from "./types";
+
+const approach = (value: number, target: number, step: number) =>
+  value + clamp(target - value, -step, step);
+
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  target.matches("input:not([type=range]), textarea, select");
+
+/** Turns keyboard and gamepad into driver input */
+export class InputManager {
+  private readonly held = new Set<KeyAction>();
+  private readonly pressedButtons = new Set<number>();
+  private readonly onCommand: (command: DriverCommand) => void;
+  private readonly state: DriverInput = {
+    throttle: 0,
+    brake: 0,
+    handbrake: 0,
+    steer: 0,
+  };
+  /** Off while a dialog is open, so its keys do not drive the car */
+  enabled = true;
+
+  constructor(onCommand: (command: DriverCommand) => void) {
+    this.onCommand = onCommand;
+    window.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("keyup", this.onKeyUp);
+    window.addEventListener("blur", this.release);
+  }
+
+  dispose(): void {
+    window.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("keyup", this.onKeyUp);
+    window.removeEventListener("blur", this.release);
+  }
+
+  /** Lets go of every control */
+  readonly release = (): void => {
+    this.held.clear();
+    Object.assign(this.state, {
+      throttle: 0,
+      brake: 0,
+      handbrake: 0,
+      steer: 0,
+    });
+  };
+
+  /**
+   * Reads the devices, once per frame
+   * @param elapsed - frame time (s)
+   * @returns current driver input
+   */
+  read(elapsed: number): DriverInput {
+    const key = (action: KeyAction) => (this.held.has(action) ? 1 : 0);
+    const pad = this.readGamepad();
+
+    // A key is all or nothing: ramp it like a foot moving on the pedal
+    const pedal = (value: number, target: number) =>
+      approach(
+        value,
+        target,
+        elapsed * (target > value ? PEDAL_RATE.press : PEDAL_RATE.release),
+      );
+    this.state.throttle = pedal(
+      this.state.throttle,
+      Math.max(key("throttle"), pad.throttle),
+    );
+    this.state.brake = pedal(
+      this.state.brake,
+      Math.max(key("brake"), pad.brake),
+    );
+    this.state.handbrake = Math.max(key("handbrake"), pad.handbrake);
+    this.state.steer = clamp(key("left") - key("right") + pad.steer, -1, 1);
+    return this.state;
+  }
+
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (!this.enabled || isTyping(event.target)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const binding = KEYS[event.code];
+    if (!binding) return;
+    event.preventDefault();
+    if ("command" in binding) {
+      if (!event.repeat) this.onCommand(binding.command);
+    } else this.held.add(binding.hold);
+  };
+
+  private readonly onKeyUp = (event: KeyboardEvent): void => {
+    const binding = KEYS[event.code];
+    if (binding && "hold" in binding) this.held.delete(binding.hold);
+  };
+
+  private readGamepad(): DriverInput {
+    const pad = navigator
+      .getGamepads?.()
+      .find((candidate) => candidate?.mapping === "standard");
+    if (!pad || !this.enabled)
+      return { throttle: 0, brake: 0, handbrake: 0, steer: 0 };
+
+    for (const [button, command] of PAD_BUTTONS.commands) {
+      const pressed = pad.buttons[button].pressed;
+      if (pressed && !this.pressedButtons.has(button)) this.onCommand(command);
+      if (pressed) this.pressedButtons.add(button);
+      else this.pressedButtons.delete(button);
+    }
+    const stick = pad.axes[0];
+    const travel = Math.max(0, Math.abs(stick) - STICK_DEADZONE);
+    return {
+      throttle: pad.buttons[PAD_BUTTONS.throttle].value,
+      brake: pad.buttons[PAD_BUTTONS.brake].value,
+      handbrake: pad.buttons[PAD_BUTTONS.handbrake].value,
+      // Softer near the center, for small corrections
+      steer: -Math.sign(stick) * (travel / (1 - STICK_DEADZONE)) ** 1.5,
+    };
+  }
+}

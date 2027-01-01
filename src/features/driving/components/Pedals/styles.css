@@ -1,0 +1,27 @@
+@reference "@/styles/global.css";
+
+.pedals {
+  @apply flex h-24 gap-2 sm:h-16;
+}
+
+.pedal {
+  @apply h-full w-3 overflow-hidden rounded-sm bg-border;
+}
+
+.pedal-level {
+  @apply size-full origin-bottom;
+}
+
+.pedal.throttle .pedal-level {
+  @apply bg-hover-tertiary;
+}
+
+.pedal.brake .pedal-level {
+  @apply bg-hover-secondary;
+}
+
+@media (max-height: 560px) {
+  .pedals {
+    @apply h-10;
+  }
+}

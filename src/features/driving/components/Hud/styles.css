@@ -1,0 +1,49 @@
+@reference "@/styles/global.css";
+
+.hud {
+  @apply pointer-events-none absolute inset-x-4 bottom-4 flex items-end justify-between gap-4 sm:inset-x-2 sm:bottom-2;
+}
+
+.hud-panel {
+  @apply flex items-center gap-5 rounded-2xl p-4 text-text sm:gap-3 sm:p-2;
+  background-color: color-mix(in srgb, var(--color-base) 78%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.hud-forces {
+  @apply grid gap-x-3 text-sm sm:hidden;
+}
+
+.hud-forces dt {
+  @apply text-text-muted;
+}
+
+.hud-forces dd {
+  @apply mb-1 text-lg tabular-nums;
+}
+
+.hud-side {
+  @apply flex flex-col items-center gap-3;
+}
+
+.hud-lights {
+  @apply flex flex-col gap-1;
+}
+
+.hud-light {
+  @apply rounded-sm px-2 py-0.5 text-center text-xs text-text-muted opacity-50;
+}
+
+.hud-light.on {
+  @apply bg-bg-warning text-warning opacity-100;
+}
+
+@media (max-height: 560px) {
+  .hud-panel {
+    @apply gap-3 p-2;
+  }
+
+  .hud-forces {
+    @apply hidden;
+  }
+}

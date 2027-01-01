@@ -1,0 +1,62 @@
+@reference "@/styles/global.css";
+
+.gauge {
+  @apply size-52 sm:size-36;
+}
+
+.gauge path {
+  fill: none;
+  stroke-width: 8;
+}
+
+.gauge-track {
+  stroke: var(--color-border);
+}
+
+.gauge-limit {
+  stroke: color-mix(in srgb, var(--color-secondary) 45%, transparent);
+}
+
+.gauge-fill {
+  stroke: var(--color-text-primary);
+}
+
+.gauge-fill.high {
+  stroke: var(--color-hover-secondary);
+}
+
+.gauge text {
+  fill: var(--color-text);
+  text-anchor: middle;
+  dominant-baseline: middle;
+  font-variant-numeric: tabular-nums;
+}
+
+.gauge .gauge-mark {
+  fill: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.gauge .gauge-speed {
+  dominant-baseline: auto;
+  font-family: "Poppins", sans-serif;
+  font-weight: 700;
+  font-size: 50px;
+}
+
+.gauge .gauge-unit {
+  fill: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.gauge .gauge-gear {
+  font-family: "Poppins", sans-serif;
+  font-weight: 700;
+  font-size: 30px;
+}
+
+@media (max-height: 560px) {
+  .gauge {
+    @apply size-32;
+  }
+}

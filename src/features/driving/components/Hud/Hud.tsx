@@ -1,0 +1,55 @@
+import { useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Gauge } from "@/features/driving/components/Gauge";
+import { Pedals } from "@/features/driving/components/Pedals";
+import { TireGrid } from "@/features/driving/components/TireGrid";
+import type { DrivingGame } from "@/features/driving/game";
+
+import "./styles.css";
+
+const formatG = (value: number) => Math.abs(value).toFixed(2);
+
+/** Live dashboard over the 3D view */
+function Hud({ game }: { game: DrivingGame }) {
+  const { t } = useTranslation();
+  const telemetry = useSyncExternalStore(game.subscribe, game.getTelemetry);
+  const lights = [
+    { key: "abs", on: telemetry.abs },
+    { key: "tractionControl", on: telemetry.tractionControl },
+    { key: "handbrake", on: telemetry.handbrake },
+  ] as const;
+
+  return (
+    <div className="hud">
+      <section className="hud-panel" aria-label={t("_accessibility:tires")}>
+        <TireGrid wheels={telemetry.wheels} />
+        <dl className="hud-forces">
+          <dt>{t("_pages:hud.lateral")}</dt>
+          <dd>{formatG(telemetry.lateralG)} g</dd>
+          <dt>{t("_pages:hud.forward")}</dt>
+          <dd>{formatG(telemetry.forwardG)} g</dd>
+        </dl>
+      </section>
+      <section className="hud-panel" aria-label={t("_accessibility:dashboard")}>
+        <div className="hud-side">
+          <ul className="hud-lights">
+            {lights.map(({ key, on }) => (
+              <li key={key} className={`hud-light ${on ? "on" : ""}`}>
+                {t(`_pages:hud.${key}`)}
+              </li>
+            ))}
+          </ul>
+          <Pedals throttle={telemetry.throttle} brake={telemetry.brake} />
+        </div>
+        <Gauge
+          rpm={telemetry.rpm}
+          speed={telemetry.speed}
+          gear={telemetry.gear}
+        />
+      </section>
+    </div>
+  );
+}
+
+export default Hud;

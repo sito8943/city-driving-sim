@@ -1,0 +1,18 @@
+@reference "@/styles/global.css";
+
+.setup-slider {
+  @apply grid grid-cols-[1fr_auto] items-baseline gap-x-3;
+}
+
+.setup-slider output {
+  @apply text-sm text-text-muted tabular-nums;
+}
+
+.setup-slider input {
+  @apply col-span-2 h-6 w-full cursor-pointer;
+  accent-color: var(--color-text-primary);
+}
+
+.setup-slider p {
+  @apply col-span-2 text-xs text-text-muted;
+}
