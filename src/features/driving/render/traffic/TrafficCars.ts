@@ -9,7 +9,6 @@ import {
   Quaternion,
   Vector3,
   type BufferGeometry,
-  type InstancedMesh,
   type Material,
 } from "three";
 
@@ -23,7 +22,8 @@ import {
 } from "@/features/driving/sim";
 
 import { BODY_SHIFT, CarModel } from "../car";
-import { createInstances, merge } from "./instances";
+import { CulledInstances, sortVisible, type Visibility } from "../visibility";
+import { merge } from "./merge";
 
 const WHEEL_X = 0.76;
 const WHEELS = [
@@ -39,6 +39,9 @@ const LAMPS = {
   signal: [0x5c3410, 0xffa21c],
 } as const;
 
+/** Sphere around a car, from the ground below its middle (m) */
+const RADIUS = 2.4;
+
 const ONE = new Vector3(1, 1, 1);
 const UP = new Vector3(0, 1, 0);
 
@@ -47,15 +50,16 @@ const lamp = () => new MeshBasicMaterial({ toneMapped: false });
 const disc = (radius: number, width: number, sides: number) =>
   new CylinderGeometry(radius, radius, width, sides).rotateZ(Math.PI / 2);
 
-/** Every other car, drawn part by part: one draw for all the bodies, and so on */
+/** Every other car in sight, drawn part by part: one draw for all the bodies, and so on */
 export class TrafficCars {
   readonly root = new Group();
-  private readonly bodies: InstancedMesh[] = [];
-  private readonly lamps: Record<"brake" | "left" | "right", InstancedMesh>;
-  private readonly wheels: InstancedMesh[];
-  private readonly shown: string[] = [];
+  private readonly bodies: CulledInstances[] = [];
+  private readonly lamps: Record<"brake" | "left" | "right", CulledInstances>;
+  private readonly wheels: CulledInstances[];
+  private readonly painted: CulledInstances;
 
   private readonly matrix = new Matrix4();
+  private readonly axle = new Matrix4();
   private readonly part = new Matrix4();
   private readonly position = new Vector3();
   private readonly rotation = new Quaternion();
@@ -76,8 +80,8 @@ export class TrafficCars {
       shapes.set(material, list);
     });
 
-    const add = (material: Material, drawn = material): InstancedMesh => {
-      const mesh = createInstances(
+    const add = (material: Material, drawn = material): CulledInstances => {
+      const mesh = new CulledInstances(
         merge(shapes.get(material) ?? []),
         drawn,
         cars.length,
@@ -93,33 +97,47 @@ export class TrafficCars {
     };
     // White under the color of each car
     paint.color.set(0xffffff);
-    const painted = add(paint);
-    cars.forEach((car, index) =>
-      painted.setColorAt(index, this.color.set(CAR_COLORS[car.color])),
-    );
+    this.painted = add(paint);
     for (const material of shapes.keys()) add(material);
 
     this.wheels = this.createWheels(cars.length);
     this.root.add(...this.bodies, ...this.wheels);
+    // Before the first draw, or the shaders would not know about colors
+    cars.forEach((car, slot) => this.colorize(car, slot));
   }
 
   /**
    * @param cars - same cars as in the constructor
    * @param blend - progress between the last two physics steps, 0 to 1
+   * @param visibility - what this frame can show
+   * @param distance - farther than this they are not drawn (m)
    */
-  update(cars: readonly TrafficCar[], blend: number): void {
-    cars.forEach((car, index) => {
+  update(
+    cars: readonly TrafficCar[],
+    blend: number,
+    visibility: Visibility,
+    distance: number,
+  ): void {
+    const { items, shadows } = sortVisible(
+      cars.length,
+      visibility,
+      (index) => cars[index].pose.position,
+      () => RADIUS,
+      distance,
+    );
+    items.forEach((item, slot) => {
+      const car = cars[item];
       const { pose, steerAngle, wheelRotation } = car;
       this.position.lerpVectors(pose.lastPosition, pose.position, blend);
       this.rotation.slerpQuaternions(pose.lastRotation, pose.rotation, blend);
       this.matrix.compose(this.position, this.rotation, ONE);
-      for (const body of this.bodies) body.setMatrixAt(index, this.matrix);
+      for (const body of this.bodies) body.setMatrixAt(slot, this.matrix);
       WHEELS.forEach(([x, z], wheel) => {
         this.rotation.setFromAxisAngle(UP, z > 0 ? steerAngle : 0);
         this.part
           .makeRotationX(wheelRotation)
           .premultiply(
-            new Matrix4().compose(
+            this.axle.compose(
               this.position.set(x, WHEEL_RADIUS, z),
               this.rotation,
               ONE,
@@ -127,34 +145,30 @@ export class TrafficCars {
           )
           .premultiply(this.matrix);
         for (const mesh of this.wheels)
-          mesh.setMatrixAt(index * WHEELS.length + wheel, this.part);
+          mesh.setMatrixAt(slot * WHEELS.length + wheel, this.part);
       });
-      this.light(car, index);
+      this.colorize(car, slot);
     });
-    for (const mesh of [...this.bodies, ...this.wheels])
-      mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of this.bodies) mesh.show(items.length, shadows);
+    for (const mesh of this.wheels)
+      mesh.show(items.length * WHEELS.length, shadows * WHEELS.length);
   }
 
-  private light(car: TrafficCar, index: number): void {
-    const { braking, lit } = car;
-    const shown = [braking, lit.left, lit.right].join();
-    if (shown === this.shown[index]) return;
-    this.shown[index] = shown;
+  /** The copies of a car change place every frame, so its colors follow */
+  private colorize({ color, braking, lit }: TrafficCar, slot: number): void {
     const paint = (
-      mesh: InstancedMesh,
+      mesh: CulledInstances,
       on: boolean,
       [dark, bright]: readonly [number, number],
-    ) => {
-      mesh.setColorAt(index, this.color.set(on ? bright : dark));
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    };
+    ) => mesh.setColorAt(slot, this.color.set(on ? bright : dark));
+    this.painted.setColorAt(slot, this.color.set(CAR_COLORS[color]));
     paint(this.lamps.brake, braking, LAMPS.brake);
     paint(this.lamps.left, lit.left, LAMPS.signal);
     paint(this.lamps.right, lit.right, LAMPS.signal);
   }
 
   /** Simpler than the player's: there are many, and far away */
-  private createWheels(cars: number): InstancedMesh[] {
+  private createWheels(cars: number): CulledInstances[] {
     const spokes = Array.from({ length: 5 }, (_, index) =>
       disc(0.045, WHEEL_WIDTH + 0.02, 8)
         .translate(0, WHEEL_RADIUS * 0.42, 0)
@@ -162,12 +176,12 @@ export class TrafficCars {
     );
     const count = cars * WHEELS.length;
     return [
-      createInstances(
+      new CulledInstances(
         merge([disc(WHEEL_RADIUS, WHEEL_WIDTH, 22), ...spokes]),
         new MeshStandardMaterial({ color: 0x17181a, roughness: 0.92 }),
         count,
       ),
-      createInstances(
+      new CulledInstances(
         disc(WHEEL_RADIUS * 0.66, WHEEL_WIDTH + 0.01, 18),
         new MeshStandardMaterial({
           color: 0xa9adb4,

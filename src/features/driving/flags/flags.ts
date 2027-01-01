@@ -1,13 +1,11 @@
 import { AIDS, readSetup } from "@/features/driving/setup";
 import { clamp, type CarSetup } from "@/features/driving/sim";
+import { isSection } from "@/shared/lib/options";
 
 import { STOCK_FLAGS, TUNING_RANGES } from "./constants";
 import type { CarFlags } from "./types";
 
 type Section = Record<string, unknown>;
-
-const isSection = (value: unknown): value is Section =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
  * Reads the flags file. Anything missing or wrong keeps its stock value, so a

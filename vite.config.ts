@@ -10,8 +10,12 @@ export default defineConfig({
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
-  // Both change while you drive: the page must not reload
-  server: { watch: { ignored: ["**/logs/**", "**/car-flags.json"] } },
+  // They change while you drive: the page must not reload
+  server: {
+    watch: {
+      ignored: ["**/logs/**", "**/car-flags.json", "**/game-config.json"],
+    },
+  },
   // The physics engine ships its WebAssembly inside the script
   build: { chunkSizeWarningLimit: 5500 },
 });

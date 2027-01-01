@@ -1,25 +1,5 @@
-import {
-  DynamicDrawUsage,
-  InstancedMesh,
-  type BufferGeometry,
-  type Material,
-} from "three";
+import type { BufferGeometry } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-
-/** One draw for many moving copies, wherever they are */
-export const createInstances = (
-  geometry: BufferGeometry,
-  material: Material,
-  count: number,
-): InstancedMesh => {
-  const mesh = new InstancedMesh(geometry, material, count);
-  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-  // They are all over the city: the box of the first frame means nothing
-  mesh.frustumCulled = false;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-};
 
 /**
  * @param geometries - any mix of shapes. Only positions and normals are kept

@@ -4,7 +4,7 @@ import {
   type Vehicle,
 } from "@/features/driving/sim";
 
-import { ALMOST_STOPPED } from "./constants";
+import { STOCK_CONTROLS, type ControlOptions } from "./options";
 
 /**
  * Lets the brake pedal drive backwards in automatic. It takes a new press once
@@ -12,6 +12,7 @@ import { ALMOST_STOPPED } from "./constants";
  * picked on the lever, the pedals keep their real meaning.
  */
 export class ReverseAssist {
+  options: Readonly<ControlOptions> = STOCK_CONTROLS;
   private swapped = false;
   private lastThrottle = 0;
   private lastBrake = 0;
@@ -34,7 +35,7 @@ export class ReverseAssist {
       powertrain.shift(direction, setup.gearbox, forwardSpeed);
       powertrain.shift(direction, setup.gearbox, forwardSpeed);
     };
-    const stopped = Math.abs(forwardSpeed) < ALMOST_STOPPED;
+    const stopped = Math.abs(forwardSpeed) < this.options.reverseBelow;
     const automatic = setup.gearbox === GearboxMode.Automatic;
     if (!automatic || powertrain.gear >= 0) this.swapped = false;
 

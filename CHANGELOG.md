@@ -8,7 +8,15 @@
 - Traffic in the city: cars that keep their lane and obey limits, lights and stop signs
 - People who walk on the sidewalks and use the crossings. Cars let them pass
 - Collisions with other cars, which slide, stop and turn on their hazard lights
+- `game-config.json`: 100 numbers of the car, traffic, lights, graphics and controls that change live, without a build
+- Sharpness that adapts to the device to keep 60 pictures per second
 - Pedestrian crossing signs, street name plates, lane arrows and STOP painted on the road
+
+### Performance
+
+- Cars, people, trees, lamps and signs out of sight are not drawn: half the triangles in the city
+- Ground and sky are drawn last, so the GPU skips what buildings hide
+- While paused, 4 pictures per second instead of 60
 
 ### Fixes
 

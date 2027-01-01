@@ -1,3 +1,4 @@
+import type { GameConfig } from "@/features/driving/config";
 import type { KeyAction } from "@/features/driving/input";
 import type {
   CarSetup,
@@ -18,6 +19,7 @@ export type WheelTelemetry = {
 export type Telemetry = {
   speed: number;
   rpm: number;
+  limiterRpm: number;
   gear: number;
   throttle: number;
   brake: number;
@@ -48,6 +50,7 @@ export type GameHandlers = {
 };
 
 export type GameOptions = GameHandlers & {
+  config: Readonly<GameConfig>;
   canvas: HTMLCanvasElement;
   setup: CarSetup;
   place: PlaceId;

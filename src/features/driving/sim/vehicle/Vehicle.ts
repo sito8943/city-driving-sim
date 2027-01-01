@@ -12,36 +12,26 @@ import {
 import type { SurfaceLookup } from "@/features/driving/sim/surface";
 
 import {
-  ABS_RATE,
-  AIR_DRAG,
-  ANTI_ROLL_RATE,
+  AIR_DENSITY,
   BODY_CENTER_HEIGHT,
   BODY_HALF,
-  BRAKE_TORQUE,
   BUMP_STOP,
   BUMP_STOP_RATE,
-  DAMPER_RATE,
   FRONT_WEIGHT,
   GRAVITY,
-  HANDBRAKE_TORQUE,
   INERTIA,
-  MASS,
   MASS_HEIGHT,
-  MAX_STEER,
-  SPRING_RATE,
-  STABILITY_MIN_SPEED,
   STOCK_FEATURES,
   STOCK_SETUP,
   STOCK_TUNING,
   SUSPENSION_LENGTH,
-  TIRE_FRICTION,
   TRACK_WIDTH,
-  TRACTION_RATE,
   WHEELBASE,
   WHEEL_INERTIA,
   WHEEL_RADIUS,
   WHEEL_SUBSTEPS,
 } from "./constants";
+import type { CarOptions } from "./options";
 import type { CarSetup, DriverInput, VehiclePose, WheelState } from "./types";
 import { approach, clamp, frontDriveShare } from "./utils";
 
@@ -80,7 +70,9 @@ const createContact = (): Contact => ({
 export class Vehicle {
   readonly body: RAPIER.RigidBody;
   readonly wheels: WheelState[];
-  readonly powertrain = new Powertrain();
+  readonly powertrain: Powertrain;
+  /** What the car is like. Call `refit` after changing it */
+  private readonly car: Readonly<CarOptions>;
   setup: CarSetup = { ...STOCK_SETUP };
   /** Both can be swapped at any time, the next step uses them */
   features = STOCK_FEATURES;
@@ -116,22 +108,17 @@ export class Vehicle {
     world: RAPIER.World,
     surfaces: SurfaceLookup,
     spawn: VehiclePose,
+    car: Readonly<CarOptions>,
   ) {
+    this.car = car;
+    this.powertrain = new Powertrain(car);
     this.rapier = rapier;
     this.world = world;
     this.surfaces = surfaces;
     this.ray = new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
 
     this.body = world.createRigidBody(
-      rapier.RigidBodyDesc.dynamic()
-        .setAdditionalMassProperties(MASS, { x: 0, y: 0, z: 0 }, INERTIA, {
-          x: 0,
-          y: 0,
-          z: 0,
-          w: 1,
-        })
-        .setCanSleep(false)
-        .setCcdEnabled(true),
+      rapier.RigidBodyDesc.dynamic().setCanSleep(false).setCcdEnabled(true),
     );
     world.createCollider(
       rapier.ColliderDesc.roundCuboid(
@@ -176,8 +163,21 @@ export class Vehicle {
       slide: 0,
       contact: new Vector3(),
     }));
-    this.applySetup(this.setup);
+    this.refit();
     this.reset(spawn);
+  }
+
+  /** Gives the body the weight of the car, and its springs the right length */
+  refit(): void {
+    const { mass } = this.car;
+    this.body.setAdditionalMassProperties(
+      mass,
+      { x: 0, y: 0, z: 0 },
+      { x: INERTIA.x * mass, y: INERTIA.y * mass, z: INERTIA.z * mass },
+      { x: 0, y: 0, z: 0, w: 1 },
+      true,
+    );
+    this.applySetup(this.setup);
   }
 
   /** Applies a setup. Mounts move with the springs, so ride height stays put */
@@ -185,7 +185,7 @@ export class Vehicle {
     this.setup = { ...setup };
     for (const wheel of this.wheels) {
       const share = wheel.front ? FRONT_WEIGHT : 1 - FRONT_WEIGHT;
-      const restLoad = (MASS * GRAVITY * share) / 2;
+      const restLoad = (this.car.mass * GRAVITY * share) / 2;
       const rate = this.springRate(wheel.front);
       wheel.mount.y =
         WHEEL_RADIUS - MASS_HEIGHT + SUSPENSION_LENGTH - restLoad / rate;
@@ -243,7 +243,8 @@ export class Vehicle {
   }
 
   private springRate(front: boolean): number {
-    return (front ? SPRING_RATE.front : SPRING_RATE.rear) * this.setup.springs;
+    const { springFront, springRear } = this.car;
+    return (front ? springFront : springRear) * this.setup.springs;
   }
 
   private readBody(dt: number): void {
@@ -280,15 +281,16 @@ export class Vehicle {
    */
   private updateSteering(dt: number, input: DriverInput): void {
     const speed = Math.abs(this.forwardSpeed);
-    const grip = TIRE_FRICTION * this.setup.grip * GRAVITY * 0.95;
+    const maxSteer = (this.car.steeringLock * Math.PI) / 180;
+    const grip = this.car.tireFriction * this.setup.grip * GRAVITY * 0.95;
     const { steerRate, steerSlip, selfSteerFree } = this.tuning;
     const lock = this.features.steeringLimit
       ? Math.min(
-          MAX_STEER,
+          maxSteer,
           Math.atan((WHEELBASE * grip) / Math.max(speed * speed, 1)) +
             PEAK_SLIP_TANGENT * steerSlip,
         )
-      : MAX_STEER;
+      : maxSteer;
     const sliding = Math.max(0, Math.abs(this.drift) - selfSteerFree);
     const follow = this.features.selfSteer ? this.tuning.selfSteer : 0;
     const selfSteer = follow * Math.sign(this.drift) * sliding;
@@ -298,11 +300,7 @@ export class Vehicle {
       (1 + speed / 22);
     this.steerAngle = approach(
       this.steerAngle,
-      clamp(
-        clamp(input.steer, -1, 1) * lock + selfSteer,
-        -MAX_STEER,
-        MAX_STEER,
-      ),
+      clamp(clamp(input.steer, -1, 1) * lock + selfSteer, -maxSteer, maxSteer),
       rate * dt,
     );
 
@@ -361,12 +359,12 @@ export class Vehicle {
       contact.motion.leftSpeed = pointVelocity.dot(contact.left);
 
       const surface = this.surfaces(wheel.contact.x, wheel.contact.z);
-      contact.friction = TIRE_FRICTION * this.setup.grip * surface.grip;
+      contact.friction = this.car.tireFriction * this.setup.grip * surface.grip;
       contact.rollingDrag = surface.rollingDrag;
 
       const closing = -pointVelocity.dot(contact.normal);
       const damper =
-        (wheel.front ? DAMPER_RATE.front : DAMPER_RATE.rear) *
+        (wheel.front ? this.car.damperFront : this.car.damperRear) *
         this.setup.dampers;
       const overTravel = Math.max(0, wheel.compression - BUMP_STOP);
       wheel.load =
@@ -377,7 +375,7 @@ export class Vehicle {
 
     for (const axle of [0, 2]) {
       const [left, right] = [this.wheels[axle], this.wheels[axle + 1]];
-      const rate = left.front ? ANTI_ROLL_RATE.front : ANTI_ROLL_RATE.rear;
+      const rate = left.front ? this.car.antiRollFront : this.car.antiRollRear;
       const transfer =
         rate * this.setup.antiRoll * (left.compression - right.compression);
       left.load += transfer;
@@ -389,7 +387,7 @@ export class Vehicle {
         wheel.load = 0;
         return;
       }
-      wheel.load = clamp(wheel.load, 0, MASS * GRAVITY * 4);
+      wheel.load = clamp(wheel.load, 0, this.car.mass * GRAVITY * 4);
       const { normal } = this.contacts[index];
       this.body.applyImpulseAtPoint(
         arm.copy(normal).multiplyScalar(wheel.load * dt),
@@ -403,7 +401,8 @@ export class Vehicle {
   private applyStability(input: DriverInput): DriverInput {
     this.stabilityActive = false;
     const { stability } = this.setup;
-    if (!stability || this.forwardSpeed < STABILITY_MIN_SPEED) return input;
+    const { stabilityMinSpeed } = this.car;
+    if (!stability || this.forwardSpeed < stabilityMinSpeed) return input;
     const [left, right] = this.wheels;
     const used =
       (left.slip.lat * left.load + right.slip.lat * right.load) /
@@ -414,7 +413,7 @@ export class Vehicle {
       (Math.abs(used) - stabilityStart) /
       Math.max(0.01, stabilityFull - stabilityStart);
     // Fades in with speed, so it never pins a slow car on grass
-    const fade = this.forwardSpeed / STABILITY_MIN_SPEED - 1;
+    const fade = this.forwardSpeed / stabilityMinSpeed - 1;
     const excess = clamp(demand, 0, 1) * clamp(fade, 0, 1);
     if (excess === 0) return input;
     this.stabilityActive = excess > 0.15 && input.throttle > 0.05;
@@ -433,7 +432,7 @@ export class Vehicle {
       const limiting = this.setup.abs && speed > 2 && input.brake > 0;
       const spare = clamp((absSlip - slip) / absSlip, -2, 1);
       wheel.absRelease = clamp(
-        wheel.absRelease + (limiting ? spare * ABS_RATE : 4) * dt,
+        wheel.absRelease + (limiting ? spare * this.car.absRate : 4) * dt,
         0.05,
         1,
       );
@@ -441,8 +440,8 @@ export class Vehicle {
       const { brakeBias, brakes } = this.setup;
       const share = (wheel.front ? brakeBias : 1 - brakeBias) / 2;
       contact.brakeTorque =
-        BRAKE_TORQUE * brakes * share * input.brake * wheel.absRelease +
-        (wheel.front ? 0 : HANDBRAKE_TORQUE * input.handbrake);
+        this.car.brakeTorque * brakes * share * input.brake * wheel.absRelease +
+        (wheel.front ? 0 : this.car.handbrakeTorque * input.handbrake);
     });
   }
 
@@ -451,7 +450,7 @@ export class Vehicle {
     const spare = (tractionSlip - this.drivenSlip()) / tractionSlip;
     this.tractionCut = this.setup.tractionControl
       ? clamp(
-          this.tractionCut + clamp(spare, -2, 0.5) * TRACTION_RATE * dt,
+          this.tractionCut + clamp(spare, -2, 0.5) * this.car.tractionRate * dt,
           0.05,
           1,
         )
@@ -550,9 +549,10 @@ export class Vehicle {
   }
 
   private applyAirDrag(dt: number): void {
-    const drag = this.velocity
+    const drag = 0.5 * AIR_DENSITY * this.car.dragArea;
+    const impulse = this.velocity
       .clone()
-      .multiplyScalar(-AIR_DRAG * this.velocity.length() * dt);
-    this.body.applyImpulse(drag, true);
+      .multiplyScalar(-drag * this.velocity.length() * dt);
+    this.body.applyImpulse(impulse, true);
   }
 }

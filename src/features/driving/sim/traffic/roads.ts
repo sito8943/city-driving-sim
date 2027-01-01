@@ -1,6 +1,5 @@
 import { Control, type Approach } from "@/features/driving/sim/city";
 
-import { DRIVER } from "./constants";
 import type { Crossing } from "./footpaths";
 import { Path, type Spot } from "./Path";
 import { Turn, type Junction, type Lane, type Way } from "./types";
@@ -147,7 +146,7 @@ export const createRoads = (
         turn,
         from,
         to,
-        speed: Math.sqrt(DRIVER.cornering * radius),
+        radius,
         rank: rankOf(from.approach, turn),
         conflicts: new Set(),
       };

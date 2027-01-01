@@ -7,11 +7,7 @@ import {
   type Solid,
   type SpeedNotice,
 } from "@/features/driving/sim/place";
-import {
-  SurfaceKind,
-  SURFACES,
-  type Surface,
-} from "@/features/driving/sim/surface";
+import { SurfaceKind } from "@/features/driving/sim/surface";
 
 import {
   BARRIER_OFFSET,
@@ -152,14 +148,13 @@ export class Track implements DrivingPlace {
     return { index, distance };
   }
 
-  readonly surfaceAt = (x: number, z: number): Surface => {
-    if (inside(PAD, x, z) || inside(PAD_LANE, x, z))
-      return SURFACES[SurfaceKind.Asphalt];
+  readonly surfaceAt = (x: number, z: number): SurfaceKind => {
+    if (inside(PAD, x, z) || inside(PAD_LANE, x, z)) return SurfaceKind.Asphalt;
     const distance = this.distanceToCenter(x, z);
-    if (distance <= ROAD_WIDTH / 2) return SURFACES[SurfaceKind.Asphalt];
+    if (distance <= ROAD_WIDTH / 2) return SurfaceKind.Asphalt;
     return distance <= ROAD_WIDTH / 2 + KERB_WIDTH
-      ? SURFACES[SurfaceKind.Kerb]
-      : SURFACES[SurfaceKind.Grass];
+      ? SurfaceKind.Kerb
+      : SurfaceKind.Grass;
   };
 
   private createBarriers(): Barrier[] {

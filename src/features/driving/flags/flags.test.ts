@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DriveLayout, STOCK_SETUP } from "@/features/driving/sim";
 
+import { WATCH_INTERVAL } from "@/shared/lib/watchJson";
+
 import { lockedSettings, STOCK_FLAGS, watchFlags, withFlags } from ".";
-import { FLAGS_INTERVAL } from "./constants";
 import { parseFlags } from "./flags";
 
 describe("car flags", () => {
@@ -75,21 +76,21 @@ describe("watching the flags file", () => {
     const onChange = vi.fn();
     file.mockReturnValue('{"features":{"abs":false}}');
     const stop = watchFlags(onChange);
-    await vi.advanceTimersByTimeAsync(FLAGS_INTERVAL * 3);
+    await vi.advanceTimersByTimeAsync(WATCH_INTERVAL * 3);
     expect(onChange).toHaveBeenCalledTimes(1);
 
     file.mockReturnValue('{"features":');
-    await vi.advanceTimersByTimeAsync(FLAGS_INTERVAL * 3);
+    await vi.advanceTimersByTimeAsync(WATCH_INTERVAL * 3);
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledTimes(1);
 
     file.mockReturnValue("{}");
-    await vi.advanceTimersByTimeAsync(FLAGS_INTERVAL);
+    await vi.advanceTimersByTimeAsync(WATCH_INTERVAL);
     expect(onChange).toHaveBeenLastCalledWith(STOCK_FLAGS);
 
     stop();
     file.mockReturnValue('{"features":{"abs":false}}');
-    await vi.advanceTimersByTimeAsync(FLAGS_INTERVAL * 3);
+    await vi.advanceTimersByTimeAsync(WATCH_INTERVAL * 3);
     expect(onChange).toHaveBeenCalledTimes(2);
   });
 });

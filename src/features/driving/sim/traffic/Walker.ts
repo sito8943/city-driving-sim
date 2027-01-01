@@ -1,5 +1,5 @@
-import { WALKER } from "./constants";
 import type { Footway } from "./footpaths";
+import type { PeopleOptions } from "./options";
 
 /** Most sideways distance to the middle of the walking line (m) */
 const SPREAD = 0.5;
@@ -19,7 +19,9 @@ export class Walker {
   down = 0;
   /** Seconds left jumping aside, and where to */
   readonly escape = { time: 0, x: 0, z: 0 };
-  readonly pace: number;
+  /** From the slowest to the fastest, 0 to 1 */
+  private readonly temper: number;
+  private readonly options: Readonly<PeopleOptions>;
   /** For the looks: clothes, hair, size */
   readonly style: number;
 
@@ -32,15 +34,25 @@ export class Walker {
   private readonly side: number;
   private readonly slide = { x: 0, z: 0 };
 
-  constructor(way: Footway, random: () => number) {
+  constructor(
+    way: Footway,
+    random: () => number,
+    options: Readonly<PeopleOptions>,
+  ) {
+    this.options = options;
     this.way = way;
     this.forward = random() < 0.5;
     this.at = random() * way.path.length;
-    const [slow, fast] = WALKER.speed;
-    this.pace = slow + random() * (fast - slow);
+    this.temper = random();
     this.style = Math.floor(random() * 1e6);
     this.side = 0.1 + random() * (SPREAD - 0.1);
     this.jump();
+  }
+
+  /** Walking speed (m/s) */
+  get pace(): number {
+    const { slowestWalk, fastestWalk } = this.options;
+    return slowestWalk + this.temper * (fastestWalk - slowestWalk);
   }
 
   get length(): number {
@@ -81,7 +93,7 @@ export class Walker {
 
   /** @param velocity - of the car that hits it */
   knockDown(velocity: { x: number; z: number }): void {
-    this.down = WALKER.down;
+    this.down = this.options.downTime;
     this.escape.time = 0;
     this.slide.x = velocity.x * 0.8;
     this.slide.z = velocity.z * 0.8;
@@ -100,8 +112,8 @@ export class Walker {
     const [x, z] = [this.x, this.z];
     if (escape.time > 0) {
       escape.time -= seconds;
-      this.x += escape.x * WALKER.run * seconds;
-      this.z += escape.z * WALKER.run * seconds;
+      this.x += escape.x * this.options.run * seconds;
+      this.z += escape.z * this.options.run * seconds;
     } else {
       if (going) this.at += this.pace * seconds;
       // Cuts corners a little instead of turning on the spot

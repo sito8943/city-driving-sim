@@ -9,11 +9,7 @@ import {
   SRGBColorSpace,
 } from "three";
 
-import {
-  LIMITER_RPM,
-  SignKind,
-  type SpeedNotice,
-} from "@/features/driving/sim";
+import { SignKind, type SpeedNotice } from "@/features/driving/sim";
 
 import { CLUSTER } from "./constants";
 import type { DashboardReadings } from "./types";
@@ -48,10 +44,11 @@ export class InstrumentPanel {
   private readonly face: HTMLCanvasElement;
   private readonly needles: { revs: Group; speed: Group };
   private shown = "";
+  /** Red zone painted on the dial */
+  private limiterRpm = 0;
 
   constructor() {
     this.face = this.createCanvas().canvas;
-    this.drawFace();
     this.context = this.createCanvas();
     this.texture = new CanvasTexture(this.context.canvas);
     this.texture.colorSpace = SRGBColorSpace;
@@ -80,6 +77,7 @@ export class InstrumentPanel {
     const lit =
       !readings.tooFast || Math.floor(performance.now() / BLINK) % 2 === 0;
     const shown = JSON.stringify([
+      readings.limiterRpm,
       readings.gear,
       Math.round(readings.speed),
       readings.abs,
@@ -94,6 +92,8 @@ export class InstrumentPanel {
     // Uploading the picture is slow, so only when something on it changes
     if (shown === this.shown) return;
     this.shown = shown;
+    if (readings.limiterRpm !== this.limiterRpm)
+      this.drawFace(readings.limiterRpm);
     this.draw(readings, lit);
     this.texture.needsUpdate = true;
   }
@@ -135,7 +135,8 @@ export class InstrumentPanel {
     needle.rotation.z = radians(degrees);
   }
 
-  private drawFace(): void {
+  private drawFace(limiterRpm: number): void {
+    this.limiterRpm = limiterRpm;
     const context = this.face.getContext("2d");
     if (!context) return;
     context.fillStyle = "#07090b";
@@ -152,7 +153,8 @@ export class InstrumentPanel {
         context.stroke();
       };
       ring(0, max, "#3a424c");
-      if (dial === REVS) ring(LIMITER_RPM / 1000 - 0.5, max, "#e0342b");
+      if (dial === REVS)
+        ring(Math.min(max, limiterRpm / 1000 - 0.5), max, "#e0342b");
 
       for (let value = 0; value <= max; value += step / 2) {
         const big = value % step === 0;

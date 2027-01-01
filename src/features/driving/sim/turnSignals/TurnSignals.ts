@@ -1,12 +1,14 @@
-import { BLINK_TIME, STRAIGHT, TURN_MIN } from "./constants";
+import { STRAIGHT } from "./constants";
+import { STOCK_SIGNALS, type SignalOptions } from "./options";
 import { TurnSignal, type LitSides, type TurnMotion } from "./types";
 
 /**
  * @param seconds - any clock
+ * @param blinkTime - seconds on, and the same off
  * @returns whether blinking lamps are bright at that moment
  */
-export const isBright = (seconds: number): boolean =>
-  Math.floor(seconds / BLINK_TIME) % 2 === 0;
+export const isBright = (seconds: number, blinkTime: number): boolean =>
+  Math.floor(seconds / blinkTime) % 2 === 0;
 
 type Lever = Exclude<TurnSignal, "hazard">;
 
@@ -21,6 +23,12 @@ export class TurnSignals {
   /** Turned towards the signal so far (rad) */
   private turned = 0;
   private straight = 0;
+  private readonly options: Readonly<SignalOptions>;
+
+  /** @param options - how they blink. Later changes to this object count */
+  constructor(options: Readonly<SignalOptions> = STOCK_SIGNALS) {
+    this.options = options;
+  }
 
   get active(): TurnSignal {
     return this.hazard ? TurnSignal.Hazard : this.lever;
@@ -28,7 +36,7 @@ export class TurnSignals {
 
   get lit(): LitSides {
     const { active } = this;
-    const bright = isBright(this.clock);
+    const bright = isBright(this.clock, this.options.blinkTime);
     const both = active === TurnSignal.Hazard;
     return {
       left: bright && (both || active === TurnSignal.Left),
@@ -63,6 +71,7 @@ export class TurnSignals {
     if (this.lever === TurnSignal.Off) return;
 
     const { yawRate, forwardSpeed, steerAngle } = motion;
+    const { turnAngle, straightDistance } = this.options;
     // In reverse the nose goes the other way than the steering wheel
     const towards =
       (this.lever === TurnSignal.Left ? 1 : -1) * Math.sign(forwardSpeed);
@@ -74,7 +83,7 @@ export class TurnSignals {
     this.straight = isStraight
       ? this.straight + Math.abs(forwardSpeed) * seconds
       : 0;
-    if (this.turned > TURN_MIN && this.straight > STRAIGHT.distance)
+    if (this.turned > turnAngle && this.straight > straightDistance)
       this.moveLever(TurnSignal.Off);
   }
 

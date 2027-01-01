@@ -55,6 +55,7 @@ function Hud({ game, signAlert }: HudProps) {
         <div className="hud-gauge">
           <Gauge
             rpm={telemetry.rpm}
+            limiterRpm={telemetry.limiterRpm}
             speed={telemetry.speed}
             gear={telemetry.gear}
           />

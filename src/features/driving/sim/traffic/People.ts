@@ -4,13 +4,8 @@ import { CAR, THINK_STEPS, WALKER } from "./constants";
 import type { Crossing, Footway } from "./footpaths";
 import type { Spot } from "./Path";
 import type { RoadUser } from "./types";
+import type { PeopleOptions } from "./options";
 import { Walker } from "./Walker";
-
-/** Seconds a person looks ahead at a car that comes */
-const LOOK_AHEAD = 1.3;
-
-/** Slower cars are about to stop, or parked (m/s) */
-const CRAWLING = 1.5;
 
 /** Car that may reach a crossing: how far it is, and how fast (m, m/s) */
 export type Arrival = { distance: number; speed: number };
@@ -34,18 +29,20 @@ const isOver = (car: RoadUser, spot: Spot, margin: number): boolean => {
 
 /** People on the sidewalks. They wait for lights, and for cars to stop */
 export class People {
-  readonly walkers: Walker[];
+  readonly walkers: Walker[] = [];
+  private readonly sidewalks: readonly Footway[];
+  private readonly options: Readonly<PeopleOptions>;
   private readonly city: City;
   private readonly player: RoadUser;
   private readonly random: () => number;
   /** Cars on their way to a crossing */
   private readonly arrivals: (crossing: Crossing) => Arrival[];
   private readonly cars: readonly RoadUser[];
-  private readonly going: boolean[];
+  private readonly going: boolean[] = [];
   private steps = 0;
 
   constructor(
-    amount: number,
+    options: Readonly<PeopleOptions>,
     ways: readonly Footway[],
     city: City,
     player: RoadUser,
@@ -53,18 +50,27 @@ export class People {
     arrivals: (crossing: Crossing) => Arrival[],
     random: () => number,
   ) {
+    this.options = options;
     this.city = city;
     this.player = player;
     this.cars = cars;
     this.arrivals = arrivals;
     this.random = random;
-    const sidewalks = ways.filter(({ crossing }) => !crossing);
-    this.walkers = Array.from(
-      { length: amount },
-      () =>
-        new Walker(sidewalks[Math.floor(random() * sidewalks.length)], random),
-    );
-    this.going = this.walkers.map(() => true);
+    this.sidewalks = ways.filter(({ crossing }) => !crossing);
+    this.fill();
+  }
+
+  /** As many people as the options ask for */
+  fill(): void {
+    const { walkers, going, sidewalks, random, options } = this;
+    while (walkers.length < options.people) {
+      const way = sidewalks[Math.floor(random() * sidewalks.length)];
+      walkers.push(new Walker(way, random, options));
+    }
+    for (const walker of walkers.splice(options.people))
+      walker.way.crossing?.walkers.delete(walker);
+    going.length = Math.min(going.length, walkers.length);
+    while (going.length < walkers.length) going.push(true);
   }
 
   /** @param seconds - step length */
@@ -120,7 +126,7 @@ export class People {
         isOver(car, ahead, WALKER.radius),
     );
     walker.blocked = inTheWay ? walker.blocked + seconds : 0;
-    if (walker.blocked > WALKER.patience) walker.turnAround();
+    if (walker.blocked > this.options.patience) walker.turnAround();
     return !inTheWay;
   }
 
@@ -131,9 +137,9 @@ export class People {
       return false;
     return (
       !this.arrivals(crossing).some(({ distance, speed }) => {
-        if (speed < CRAWLING || distance < -CAR.halfLength) return false;
+        if (speed < WALKER.crawling || distance < -CAR.halfLength) return false;
         // Cannot stop in time
-        return speed ** 2 / (2 * Math.max(0.1, distance)) > 2.5;
+        return speed ** 2 / (2 * Math.max(0.1, distance)) > WALKER.trust;
       }) && !this.playerComes(crossing, walker)
     );
   }
@@ -146,7 +152,7 @@ export class People {
     const { path } = walker.way;
     const onIt = path.samples.some((spot) => isOver(player, spot, 0.6));
     if (onIt) return true;
-    if (speed < CRAWLING) return false;
+    if (speed < WALKER.crawling) return false;
     // On a red light a driver is expected to stop, unless it is too late
     const hasLight = this.city.lightFor(crossing.approach) !== undefined;
     const seconds = hasLight ? Math.min(4, speed / 7 + 0.5) : 4;
@@ -171,7 +177,11 @@ export class People {
     const { velocity } = player;
     const speed = Math.hypot(velocity.x, velocity.z);
     const distance = Math.hypot(player.x - walker.x, player.z - walker.z);
-    if (speed < CRAWLING || distance > speed * LOOK_AHEAD + 4) return false;
+    if (
+      speed < WALKER.crawling ||
+      distance > speed * this.options.lookAhead + 4
+    )
+      return false;
     const [ux, uz] = [velocity.x / speed, velocity.z / speed];
     const aside = (spot: Spot) =>
       (spot.x - player.x) * uz - (spot.z - player.z) * ux;
@@ -184,7 +194,7 @@ export class People {
       // The shortest way out of the car's path
       const side = now >= 0 ? 1 : -1;
       Object.assign(walker.escape, {
-        time: (reach - Math.abs(now) + 0.4) / WALKER.run,
+        time: (reach - Math.abs(now) + 0.4) / this.options.run,
         x: uz * side,
         z: -ux * side,
       });
@@ -206,7 +216,7 @@ export class People {
       walker.down = Math.max(walker.down, 1);
       return;
     }
-    if (speed > CRAWLING) {
+    if (speed > WALKER.crawling) {
       walker.knockDown(velocity);
       return;
     }
@@ -223,7 +233,7 @@ export class People {
     const others = node.ways.filter((other) => other !== way);
     const crossing = others.find((other) => other.crossing);
     const next =
-      crossing && this.random() < 0.45
+      crossing && this.random() < this.options.crossChance
         ? crossing
         : others[Math.floor(this.random() * others.length)];
     walker.way = next;

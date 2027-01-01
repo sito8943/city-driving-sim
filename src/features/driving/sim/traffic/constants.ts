@@ -13,48 +13,45 @@ export const CAR_COLORS = [
   0xc9b48a,
 ] as const;
 
-/** How people drive (IDM model), in SI units */
-export const DRIVER = {
-  accelerate: 1.7,
-  brake: 2.4,
-  /** Hardest braking, in an emergency */
-  panic: 8,
-  /** Seconds kept to the car in front */
-  headway: 1.3,
-  /** Distance kept when stopped */
-  space: 1.8,
-  /** Sideways acceleration in turns */
-  cornering: 2,
-};
-
 /** Each driver thinks again after this many physics steps */
 export const THINK_STEPS = 6;
 
-/** Gap left to cars with priority: seconds before they arrive */
-export const YIELD_TIME = 4.5;
+/** Distances between cars that appear, and to the player (m) */
+export const ROOM = {
+  /** Between two cars */
+  apart: 11,
+  /** To the player when the city fills up */
+  start: 30,
+  /** Cars closer than this leave when the player appears, this far away */
+  clear: 16,
+  away: 40,
+};
 
-/** Stop signs: time standing still (s) */
-export const STOP_TIME = 0.8;
+/** Places tried before giving up: the city is full */
+export const ATTEMPTS = 400;
 
-export const WALKER = {
-  /** Range of walking speeds (m/s) */
-  speed: [1.1, 1.6],
-  run: 3.6,
-  /** From the kerb to the middle of the walking line (m) */
-  inset: 1.7,
-  /** Body, seen from above (m) */
-  radius: 0.25,
-  /** Seconds on the ground after a hit */
-  down: 5,
-  /** Turns around after waiting this long behind a car (s) */
-  patience: 3,
-} as const;
+/** Drivers wait for the player in a junction closer than this (m) */
+export const PLAYER_RANGE = 90;
+
+/** Drivers look for people on crossings closer than this (m) */
+export const CROSSING_RANGE = 45;
+
+/** Distance kept to a stop line or a crossing (m) */
+export const LINE_SPACE = 0.8;
+
+/** Braking needed that makes a driver go on at amber (m/s2) */
+export const TOO_LATE = 3.5;
 
 /** Distance cars keep to people on a crossing (m) */
 export const CROSSING_SPACE = 1;
 
-/** Turn signals start this far before the junction (m) */
-export const SIGNAL_DISTANCE = 35;
-
-/** A car that was hit goes back to traffic, or away when nobody is near */
-export const CRASH = { calm: 3, leave: 15, distance: 60 };
+export const WALKER = {
+  /** From the kerb to the middle of the walking line (m) */
+  inset: 1.7,
+  /** Body, seen from above (m) */
+  radius: 0.25,
+  /** Slower cars are about to stop, or parked (m/s) */
+  crawling: 1.5,
+  /** Braking that people expect from a driver (m/s2) */
+  trust: 2.5,
+} as const;

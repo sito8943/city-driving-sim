@@ -39,14 +39,6 @@ export const PAD_BUTTONS = {
   ],
 } as const;
 
-export const STICK_DEADZONE = 0.08;
-
-/** Slowest speed that counts as moving for the reverse assist (m/s) */
-export const ALMOST_STOPPED = 0.7;
-
-/** Pedal travel per second */
-export const PEDAL_RATE = { press: 3.5, release: 8 };
-
 /** Shown in the controls list: [translation key, keys] */
 export const CONTROL_HINTS = [
   ["throttle", "W / ↑"],

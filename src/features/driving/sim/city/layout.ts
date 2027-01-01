@@ -11,7 +11,6 @@ import {
   PARKS,
   ROWS,
   SIDEWALK_WIDTH,
-  SIGNAL_CYCLE,
 } from "./constants";
 import {
   Control,
@@ -171,7 +170,7 @@ export const createApproaches = (): Approach[] =>
               x: column.at - heading.x * corner - heading.z * side,
               z: row.at - heading.z * corner + heading.x * side,
             },
-            offset: ((i * 3 + j * 5) % 7) * (SIGNAL_CYCLE / 7),
+            offset: ((i * 3 + j * 5) % 7) / 7,
           },
         ];
       });

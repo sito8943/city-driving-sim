@@ -22,7 +22,11 @@ import {
 
 import { Control, LightColor } from ".";
 import { City } from "./City";
-import { COLUMNS, ROWS, SIGNAL, SIGNAL_CYCLE } from "./constants";
+import { COLUMNS, ROWS } from "./constants";
+import { STOCK_LIGHTS } from "./options";
+import { cycleOf } from "./signals";
+
+const CYCLE = cycleOf(STOCK_LIGHTS);
 import { lightAt } from "./signals";
 
 const city = new City();
@@ -40,25 +44,23 @@ describe("city layout", () => {
         [maxX, minZ],
         [maxX, maxZ],
       ])
-        expect(city.surfaceAt(x, z).kind).toBe(SurfaceKind.Sidewalk);
+        expect(city.surfaceAt(x, z)).toBe(SurfaceKind.Sidewalk);
     const posts = [
       ...city.lamps,
       ...city.limitSigns,
       ...city.approaches.map(({ post }) => post),
     ];
     for (const { x, z } of posts)
-      expect(city.surfaceAt(x, z).kind).toBe(SurfaceKind.Sidewalk);
+      expect(city.surfaceAt(x, z)).toBe(SurfaceKind.Sidewalk);
   });
 
   it("stops cars on asphalt before every controlled junction", () => {
     const controlled = city.approaches.filter(({ control }) => control);
     expect(controlled.length).toBeGreaterThan(30);
     for (const { stop } of controlled)
-      expect(city.surfaceAt(stop.x, stop.z).kind).toBe(SurfaceKind.Asphalt);
+      expect(city.surfaceAt(stop.x, stop.z)).toBe(SurfaceKind.Asphalt);
     const { position } = city.spawn;
-    expect(city.surfaceAt(position.x, position.z).kind).toBe(
-      SurfaceKind.Asphalt,
-    );
+    expect(city.surfaceAt(position.x, position.z)).toBe(SurfaceKind.Asphalt);
   });
 
   it("limits streets to 30 and avenues to 50", () => {
@@ -82,7 +84,7 @@ describe("street signs", () => {
       ...city.approaches.filter(({ control }) => control).map((a) => a.post),
     ];
     signs.forEach(({ x, z }, index) => {
-      expect(city.surfaceAt(x, z).kind).toBe(SurfaceKind.Sidewalk);
+      expect(city.surfaceAt(x, z)).toBe(SurfaceKind.Sidewalk);
       for (const other of signs.slice(index + 1))
         expect(Math.hypot(x - other.x, z - other.z)).toBeGreaterThan(0.5);
     });
@@ -104,8 +106,10 @@ describe("street signs", () => {
   it("only send drivers to streets that exist", () => {
     for (const { stop, heading, street, exits } of city.approaches) {
       const beyond = (x: number, z: number) =>
-        city.surfaceAt(stop.x + heading.x * 11 + x, stop.z + heading.z * 11 + z)
-          .kind === SurfaceKind.Asphalt;
+        city.surfaceAt(
+          stop.x + heading.x * 11 + x,
+          stop.z + heading.z * 11 + z,
+        ) === SurfaceKind.Asphalt;
       const far = street.half + 30;
       expect(beyond(heading.z * far, -heading.x * far)).toBe(exits.left);
       expect(beyond(-heading.z * far, heading.x * far)).toBe(exits.right);
@@ -129,12 +133,15 @@ describe("street signs", () => {
 describe("traffic lights", () => {
   it("never let both directions go", () => {
     let greens = 0;
-    for (let second = 0; second < SIGNAL_CYCLE; second += 0.1) {
-      const lights = [lightAt("x", second), lightAt("z", second)];
+    for (let second = 0; second < CYCLE; second += 0.1) {
+      const lights = [
+        lightAt("x", second, STOCK_LIGHTS),
+        lightAt("z", second, STOCK_LIGHTS),
+      ];
       expect(lights).toContain(LightColor.Red);
       if (lights.includes(LightColor.Green)) greens += 0.1;
     }
-    expect(greens).toBeCloseTo(SIGNAL.green * 2, 0);
+    expect(greens).toBeCloseTo(STOCK_LIGHTS.green * 2, 0);
   });
 
   it("change as the simulation runs", () => {
@@ -144,7 +151,7 @@ describe("traffic lights", () => {
     );
     if (!light) throw new Error("The city has no traffic lights");
     const seen = new Set<LightColor | undefined>();
-    for (let second = 0; second < SIGNAL_CYCLE; second += 1) {
+    for (let second = 0; second < CYCLE; second += 1) {
       sim.place.advance(1);
       seen.add(sim.place.lightFor(light));
     }
@@ -186,7 +193,7 @@ describe("driving in the city", () => {
       () => {
         highest = Math.max(highest, sim.carPose.position.y);
         const { x, z } = sim.carPose.position;
-        return sim.place.surfaceAt(x, z).kind === SurfaceKind.Sidewalk;
+        return sim.place.surfaceAt(x, z) === SurfaceKind.Sidewalk;
       },
       6,
     );

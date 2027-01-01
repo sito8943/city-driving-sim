@@ -8,7 +8,9 @@ import {
   type TrackedPose,
 } from "@/features/driving/sim/pose";
 import { CONE } from "@/features/driving/sim/track";
-import { Traffic, type TrafficAmount } from "@/features/driving/sim/traffic";
+import { QUIET_SIM, type SimOptions } from "@/features/driving/sim/options";
+import { createSurfaceLookup } from "@/features/driving/sim/surface";
+import { Traffic } from "@/features/driving/sim/traffic";
 import { TurnSignals } from "@/features/driving/sim/turnSignals";
 import {
   Vehicle,
@@ -22,14 +24,16 @@ import { MAX_FRAME, STEP } from "./constants";
 export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
   readonly place: P;
   readonly vehicle: Vehicle;
-  readonly signals = new TurnSignals();
+  readonly signals: TurnSignals;
   readonly carPose = createPose();
   readonly conePoses: TrackedPose[];
-  /** Only in the city, and only when asked for */
+  /** Only in the city */
   readonly traffic: Traffic | undefined;
   /** Progress between the last two physics steps, 0 to 1 */
   blend = 0;
 
+  /** Shared with every part, which reads it while it runs */
+  private readonly options: SimOptions;
   private readonly world: RAPIER.World;
   private readonly coneBodies: RAPIER.RigidBody[];
   private pending = 0;
@@ -38,15 +42,19 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
    * @param rapier - initialized Rapier module (`await RAPIER.init()` first)
    * @param setup - car setup
    * @param place - where to drive
-   * @param amount - other cars
+   * @param options - how everything behaves. An empty city by default
    */
   constructor(
     rapier: typeof RAPIER,
     setup: CarSetup,
     place: P,
-    amount?: TrafficAmount,
+    options: Readonly<SimOptions> = QUIET_SIM,
   ) {
     this.place = place;
+    this.options = structuredClone(options);
+    const { car, surfaces, turnSignals, trafficLights } = this.options;
+    if (place instanceof City) place.lights = trafficLights;
+    this.signals = new TurnSignals(turnSignals);
     this.world = new rapier.World({ x: 0, y: -9.81, z: 0 });
     this.world.timestep = STEP;
     this.buildGround(rapier);
@@ -55,17 +63,39 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
     this.vehicle = new Vehicle(
       rapier,
       this.world,
-      this.place.surfaceAt,
+      createSurfaceLookup(this.place.surfaceAt, surfaces),
       this.place.spawn,
+      car,
     );
     this.vehicle.applySetup(setup);
     this.traffic =
-      amount && place instanceof City
-        ? new Traffic(rapier, this.world, place, this.vehicle.body, amount)
+      place instanceof City
+        ? new Traffic(
+            rapier,
+            this.world,
+            place,
+            this.vehicle.body,
+            this.options,
+          )
         : undefined;
     // Ray casts only see colliders after one world step
     this.world.step();
     this.reset();
+  }
+
+  /**
+   * Changes how things behave while they go on
+   * @param options - replaces all the values of before
+   */
+  configure(options: Readonly<SimOptions>): void {
+    Object.assign(this.options.car, options.car);
+    Object.assign(this.options.surfaces, options.surfaces);
+    Object.assign(this.options.turnSignals, options.turnSignals);
+    Object.assign(this.options.trafficLights, options.trafficLights);
+    Object.assign(this.options.traffic, options.traffic);
+    Object.assign(this.options.pedestrians, options.pedestrians);
+    this.vehicle.refit();
+    this.traffic?.fill();
   }
 
   /** Car back to the start and cones back in place */

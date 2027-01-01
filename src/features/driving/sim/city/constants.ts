@@ -48,10 +48,6 @@ export const CORNER_RADIUS = 5;
 /** From the corner of a junction back to the line where cars stop (m) */
 export const CROSSING = { length: 3.6, gap: 1.1, line: 0.4 };
 
-/** Traffic light cycle of one direction (s) */
-export const SIGNAL = { green: 16, amber: 3, allRed: 1.5 };
-export const SIGNAL_CYCLE = 2 * (SIGNAL.green + SIGNAL.amber + SIGNAL.allRed);
-
 export const LAMP_SPACING = 34;
 export const LAMP_HEIGHT = 7;
 

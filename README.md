@@ -49,6 +49,27 @@ Edit `public/car-flags.json` while driving and save: the car changes within a se
 
 Wrong names or values are ignored and listed in the browser console.
 
+### Everything else: `game-config.json`
+
+`public/game-config.json` holds the 100 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
+
+| Section         | What it controls                                   | Example                    |
+| --------------- | -------------------------------------------------- | -------------------------- |
+| `graphics`      | Sharpness, draw distances, shadows, sun, fog       | `"peopleDistance": 100`    |
+| `camera`        | Distance, height and opening of the views          | `"distance": 7`            |
+| `controls`      | Pedal speed, gamepad stick                         | `"stickDeadzone": 0.15`    |
+| `dashboard`     | Refresh rate, speed tolerance                      | `"speedTolerance": 5`      |
+| `car`           | Weight, springs, tires, brakes, engine, gears      | `"mass": 1800`             |
+| `surfaces`      | Grip and drag of asphalt, kerb, sidewalk and grass | `"asphaltGrip": 0.6` (wet) |
+| `turnSignals`   | Blink speed, when they cancel                      | `"blinkTime": 0.4`         |
+| `trafficLights` | Seconds of green, amber and all red                | `"green": 8`               |
+| `traffic`       | How many cars, and how people drive them           | `"cars": 80`               |
+| `pedestrians`   | How many people, and how they walk                 | `"people": 200`            |
+
+Units, ranges and the meaning of every number are in the `options.ts` file of each part. Numbers out of range are moved to the closest limit.
+
+The picture loses sharpness on its own when a device cannot reach `targetFps`, and gets it back when it can. For a fixed sharpness, set `minPixelRatio` and `maxPixelRatio` to the same number.
+
 ## Roadmap
 
 1. Car and test track (done)

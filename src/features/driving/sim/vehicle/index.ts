@@ -8,6 +8,8 @@ export type {
   VehicleTuning,
   WheelState,
 } from "./types";
+export { CAR_OPTIONS, STOCK_CAR } from "./options";
+export type { CarOptions } from "./options";
 export { clamp } from "./utils";
 export {
   FRONT_WEIGHT,

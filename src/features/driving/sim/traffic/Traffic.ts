@@ -8,23 +8,34 @@ import {
   type City,
 } from "@/features/driving/sim/city";
 import { seededRandom } from "@/features/driving/sim/random";
+import type { SignalOptions } from "@/features/driving/sim/turnSignals";
 
 import {
+  ATTEMPTS,
   CAR,
   CAR_COLORS,
-  CRASH,
+  CROSSING_RANGE,
   CROSSING_SPACE,
-  DRIVER,
-  STOP_TIME,
+  LINE_SPACE,
+  PLAYER_RANGE,
+  ROOM,
   THINK_STEPS,
-  YIELD_TIME,
+  TOO_LATE,
 } from "./constants";
 import { createFootpaths, type Crossing } from "./footpaths";
+import type { PeopleOptions, TrafficOptions } from "./options";
 import type { Spot } from "./Path";
 import { People, type Arrival } from "./People";
 import { createRoads } from "./roads";
 import { TrafficCar } from "./TrafficCar";
-import type { Lane, RoadUser, TrafficAmount, Way } from "./types";
+import type { Lane, RoadUser, Way } from "./types";
+
+/** Shared with the simulation: later changes to these objects count */
+export type TrafficRules = {
+  traffic: Readonly<TrafficOptions>;
+  pedestrians: Readonly<PeopleOptions>;
+  turnSignals: Readonly<SignalOptions>;
+};
 
 /** A car seen from above is three circles in a row */
 const CIRCLES = [-1.4, 0, 1.4];
@@ -41,8 +52,10 @@ const EXIT_CROSSING = CROSSING.gap + CROSSING.length + CROSSING_SPACE;
 
 /** Cars and people in the city. They obey the rules, and mind the player */
 export class Traffic {
-  readonly cars: TrafficCar[];
+  readonly cars: TrafficCar[] = [];
   readonly people: People;
+  private readonly rapier: typeof RAPIER;
+  private readonly rules: TrafficRules;
   private readonly world: RAPIER.World;
   private readonly city: City;
   private readonly lanes: Lane[];
@@ -66,34 +79,25 @@ export class Traffic {
    * @param world - physics world of the player's car
    * @param city - streets and traffic lights
    * @param playerBody - the player's car
-   * @param amount - how many
+   * @param rules - how many there are, and how they behave
    */
   constructor(
     rapier: typeof RAPIER,
     world: RAPIER.World,
     city: City,
     playerBody: RAPIER.RigidBody,
-    amount: TrafficAmount,
+    rules: TrafficRules,
   ) {
+    this.rapier = rapier;
+    this.rules = rules;
     this.world = world;
     this.city = city;
     this.playerBody = playerBody;
     const { ways, crossings } = createFootpaths(city.approaches);
     this.lanes = createRoads(city.approaches, crossings);
-    this.cars = [];
-    for (let index = 0; index < amount.cars; index += 1) {
-      const car = new TrafficCar(
-        rapier,
-        world,
-        this.lanes[0],
-        this.random,
-        CAR_COLORS.length,
-      );
-      this.relocate(car, city.spawn.position, 30);
-      this.cars.push(car);
-    }
+    this.fillRoads(city.spawn.position);
     this.people = new People(
-      amount.people,
+      rules.pedestrians,
       ways,
       city,
       this.player,
@@ -101,6 +105,36 @@ export class Traffic {
       this.arrivalsAt,
       this.random,
     );
+  }
+
+  /** As many cars and people as the rules ask for now */
+  fill(): void {
+    this.fillRoads(this.playerBody.translation());
+    this.people.fill();
+  }
+
+  /** There may be fewer than asked for, when the city is full */
+  private fillRoads(player: Spot): void {
+    const { cars, rules } = this;
+    while (cars.length < rules.traffic.cars) {
+      const car = new TrafficCar(
+        this.rapier,
+        this.world,
+        this.lanes[0],
+        this.random,
+        CAR_COLORS.length,
+        rules.traffic,
+        () => rules.turnSignals.blinkTime,
+      );
+      if (!this.relocate(car, player, ROOM.start)) {
+        this.world.removeRigidBody(car.body);
+        break;
+      }
+      car.body.setEnabled(this.enabled);
+      cars.push(car);
+    }
+    for (const { body } of cars.splice(rules.traffic.cars))
+      this.world.removeRigidBody(body);
   }
 
   get carsEnabled(): boolean {
@@ -118,7 +152,7 @@ export class Traffic {
   /** Nobody stands where the player's car is about to appear */
   makeRoom(spot: Spot): void {
     for (const car of this.cars)
-      if (apart(car, spot) < 16) this.relocate(car, spot, 40);
+      if (apart(car, spot) < ROOM.clear) this.relocate(car, spot, ROOM.away);
   }
 
   /**
@@ -195,45 +229,45 @@ export class Traffic {
   }
 
   private think(car: TrafficCar, seconds: number): void {
+    const { accelerate, brake, headway, space, panic } = this.rules.traffic;
     const wanted = this.comfortableSpeed(car);
     const free = (car.speed / wanted) ** 4;
     /** Distance a driver wants to something, compared with the real one */
-    const closeness = (gap: number, speed: number, space: number) => {
+    const closeness = (gap: number, speed: number, room: number) => {
       const closing =
-        (car.speed * (car.speed - speed)) /
-        (2 * Math.sqrt(DRIVER.accelerate * DRIVER.brake));
-      const comfortable =
-        space + Math.max(0, car.speed * DRIVER.headway + closing);
+        (car.speed * (car.speed - speed)) / (2 * Math.sqrt(accelerate * brake));
+      const comfortable = room + Math.max(0, car.speed * headway + closing);
       return (comfortable / Math.max(0.1, gap)) ** 2;
     };
     let pressure = 0;
     const line = this.lineAhead(car, seconds);
-    if (line !== undefined) pressure = closeness(line + 0.5, 0, 0.8);
+    if (line !== undefined) pressure = closeness(line + 0.5, 0, LINE_SPACE);
     const crossing = this.crossingAhead(car);
     if (crossing !== undefined)
-      pressure = Math.max(pressure, closeness(crossing + 0.5, 0, 0.8));
+      pressure = Math.max(pressure, closeness(crossing + 0.5, 0, LINE_SPACE));
     const obstacle = this.obstacleAhead(car);
     if (obstacle)
       pressure = Math.max(
         pressure,
-        closeness(obstacle.gap, obstacle.speed, DRIVER.space),
+        closeness(obstacle.gap, obstacle.speed, space),
       );
-    car.acceleration = Math.max(
-      -DRIVER.panic,
-      DRIVER.accelerate * (1 - free - pressure),
-    );
+    car.acceleration = Math.max(-panic, accelerate * (1 - free - pressure));
   }
 
   /** Speed limit, or less when a turn comes */
   private comfortableSpeed(car: TrafficCar): number {
     const { leg, next } = car;
+    const { cornering, turnBrake } = this.rules.traffic;
+    const turning = ({ radius }: Way) => Math.sqrt(cornering * radius);
     const limit = (lane: Lane) =>
       (lane.approach.street.limitKmh / 3.6) * car.haste;
     if (leg.kind === "way")
-      return Math.min(leg.speed, limit(leg.from), limit(leg.to));
+      return Math.min(turning(leg), limit(leg.from), limit(leg.to));
     const before = (speed: number) =>
-      Math.sqrt(speed ** 2 + 2 * 1.4 * Math.max(0, leg.path.length - car.at));
-    const turn = next.kind === "way" ? before(next.speed) : Infinity;
+      Math.sqrt(
+        speed ** 2 + 2 * turnBrake * Math.max(0, leg.path.length - car.at),
+      );
+    const turn = next.kind === "way" ? before(turning(next)) : Infinity;
     return Math.min(limit(leg), turn);
   }
 
@@ -248,7 +282,8 @@ export class Traffic {
     const light = this.city.lightFor(leg.approach);
     if (car.holding === next) {
       const mustStop = light && light !== LightColor.Green;
-      if (!mustStop || brakingFor(car.speed, toEnd) > 3.5) return undefined;
+      if (!mustStop || brakingFor(car.speed, toEnd) > TOO_LATE)
+        return undefined;
       car.holding = undefined;
     } else if (
       toEnd < car.speed * 3 + 4 &&
@@ -280,7 +315,7 @@ export class Traffic {
     const stop = stops.find(
       ({ crossing, distance }) =>
         distance > -1 &&
-        distance < 45 &&
+        distance < CROSSING_RANGE &&
         brakingFor(speed, distance) < 5 &&
         this.people.blocks(
           crossing,
@@ -310,7 +345,8 @@ export class Traffic {
     light: LightColor | undefined,
   ): boolean {
     if (light && light !== LightColor.Green) return false;
-    if (lane.approach.control === Control.Stop && car.waited < STOP_TIME)
+    const { stopTime } = this.rules.traffic;
+    if (lane.approach.control === Control.Stop && car.waited < stopTime)
       return false;
     return (
       !this.cars.some(({ holding }) => holding && way.conflicts.has(holding)) &&
@@ -322,6 +358,7 @@ export class Traffic {
 
   /** Nobody enters a junction without space to leave it */
   private hasRoom(car: TrafficCar, { to }: Way): boolean {
+    const { space } = this.rules.traffic;
     let taken = 0;
     let free = to.path.length;
     for (const other of this.cars) {
@@ -330,7 +367,7 @@ export class Traffic {
         if (other.speed < 2) free = Math.min(free, other.at - CAR.halfLength);
       } else if (other.holding?.to === to) taken += 1;
     }
-    return free > (taken + 1) * (CAR.halfLength * 2 + DRIVER.space);
+    return free > (taken + 1) * (CAR.halfLength * 2 + space);
   }
 
   /** Somebody with priority is about to arrive */
@@ -343,7 +380,7 @@ export class Traffic {
       if (light && light !== LightColor.Green) return false;
       // Standing for long at a free line: that driver is letting others go
       if (speed < 1) return toEnd < 3 && other.waited < 2;
-      return toEnd < speed * YIELD_TIME;
+      return toEnd < speed * this.rules.traffic.yieldTime;
     });
   }
 
@@ -354,9 +391,10 @@ export class Traffic {
     const behind =
       x * car.heading.x + z * car.heading.z < 0 &&
       heading.x * car.heading.x + heading.z * car.heading.z > 0.7;
-    if (behind || Math.hypot(x, z) > 90) return false;
+    if (behind || Math.hypot(x, z) > PLAYER_RANGE) return false;
     const moving = Math.hypot(velocity.x, velocity.z) > 1;
-    const seconds = moving ? (way.rank > 0 ? YIELD_TIME : 1.5) : 0;
+    const { yieldTime } = this.rules.traffic;
+    const seconds = moving ? (way.rank > 0 ? yieldTime : 1.5) : 0;
     for (let time = 0; time <= seconds; time += 0.3) {
       const spot = {
         x: player.x + velocity.x * time,
@@ -410,24 +448,30 @@ export class Traffic {
   /** After a hit: goes on if it can, or leaves once the player is away */
   private recover(car: TrafficCar): void {
     const { loose = 0 } = car;
-    if (loose > CRASH.calm && car.canGoOn()) car.attach();
-    else if (loose > CRASH.leave && apart(car, this.player) > CRASH.distance)
-      this.relocate(car, this.player, CRASH.distance);
+    const { crashCalm, crashLeave, crashDistance } = this.rules.traffic;
+    if (loose > crashCalm && car.canGoOn()) car.attach();
+    else if (loose > crashLeave && apart(car, this.player) > crashDistance)
+      this.relocate(car, this.player, crashDistance);
   }
 
-  /** Puts a car on a free stretch of road, away from a spot */
-  private relocate(car: TrafficCar, from: Spot, distance: number): void {
-    for (let attempt = 0; attempt < 400; attempt += 1) {
+  /**
+   * Puts a car on a free stretch of road, away from a spot
+   * @returns false when there is no room: the car stays where it was
+   */
+  private relocate(car: TrafficCar, from: Spot, distance: number): boolean {
+    for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
       const lane = this.lanes[Math.floor(this.random() * this.lanes.length)];
       const at = 5 + this.random() * (lane.path.length - 12);
       const spot = lane.path.at(at);
       const free =
         apart(spot, from) > distance &&
-        this.cars.every((other) => other === car || apart(other, spot) > 11);
+        this.cars.every(
+          (other) => other === car || apart(other, spot) > ROOM.apart,
+        );
       if (!free) continue;
       car.place(lane, at, this.chooseWay(lane));
-      return;
+      return true;
     }
-    throw new Error("The city has no room for so many cars");
+    return false;
   }
 }

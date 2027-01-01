@@ -12,6 +12,8 @@ export {
   SIDEWALK_WIDTH,
 } from "./constants";
 export { CITY, roundedOutline, shrink } from "./layout";
+export { LIGHT_OPTIONS, STOCK_LIGHTS } from "./options";
+export type { LightOptions } from "./options";
 export { Control, LightColor } from "./types";
 export type {
   Approach,

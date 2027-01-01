@@ -3,9 +3,6 @@ import type { Approach } from "@/features/driving/sim/city";
 import type { Crossing } from "./footpaths";
 import type { Path } from "./Path";
 
-/** Number of other road users */
-export type TrafficAmount = { cars: number; people: number };
-
 export const Turn = { Left: "left", Ahead: "ahead", Right: "right" } as const;
 
 export type Turn = (typeof Turn)[keyof typeof Turn];
@@ -29,8 +26,8 @@ export type Way = {
   turn: Turn;
   from: Lane;
   to: Lane;
-  /** Comfortable speed in the turn (m/s) */
-  speed: number;
+  /** Of the turn, or infinite when it goes straight (m) */
+  radius: number;
   /** Who lets others pass: lower goes first */
   rank: number;
   /** Ways that cannot be driven at the same time */

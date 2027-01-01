@@ -8,7 +8,8 @@ import {
 } from "@/features/driving/sim/turnSignals";
 import { WHEEL_RADIUS } from "@/features/driving/sim/vehicle";
 
-import { CAR, SIGNAL_DISTANCE } from "./constants";
+import { CAR } from "./constants";
+import type { TrafficOptions } from "./options";
 import type { Spot } from "./Path";
 import { Turn, type Lane, type RoadUser, type Way } from "./types";
 
@@ -26,8 +27,10 @@ export class TrafficCar implements RoadUser {
   readonly pose = createPose();
   readonly body: RAPIER.RigidBody;
   readonly color: number;
-  /** Share of the speed limit this driver likes */
-  readonly haste: number;
+  /** From the slowest driver to the fastest, 0 to 1 */
+  private readonly temper: number;
+  private readonly options: Readonly<TrafficOptions>;
+  private readonly blinkTime: () => number;
   leg: Lane | Way;
   lastLeg: Lane | Way | undefined;
   next: Lane | Way;
@@ -58,11 +61,15 @@ export class TrafficCar implements RoadUser {
     lane: Lane,
     random: () => number,
     colors: number,
+    options: Readonly<TrafficOptions>,
+    blinkTime: () => number,
   ) {
+    this.options = options;
+    this.blinkTime = blinkTime;
     this.leg = lane;
     this.next = lane.ways[0];
     this.color = Math.floor(random() * colors);
-    this.haste = 0.86 + random() * 0.16;
+    this.temper = random();
     this.clock = random();
     this.body = world.createRigidBody(
       rapier.RigidBodyDesc.dynamic().setCanSleep(false).setAngularDamping(0.6),
@@ -82,6 +89,12 @@ export class TrafficCar implements RoadUser {
     );
   }
 
+  /** Share of the speed limit this driver likes */
+  get haste(): number {
+    const { slowestDriver, fastestDriver } = this.options;
+    return slowestDriver + this.temper * (fastestDriver - slowestDriver);
+  }
+
   /** Distance from the front bumper to the end of the leg (m) */
   get toEnd(): number {
     return this.leg.path.length - this.at - CAR.halfLength;
@@ -92,7 +105,7 @@ export class TrafficCar implements RoadUser {
     if (this.loose !== undefined) return TurnSignal.Hazard;
     const way = this.leg.kind === "way" ? this.leg : this.next;
     if (way.kind !== "way" || way.from.ways.length < 2) return TurnSignal.Off;
-    if (this.leg.kind === "lane" && this.toEnd > SIGNAL_DISTANCE)
+    if (this.leg.kind === "lane" && this.toEnd > this.options.signalDistance)
       return TurnSignal.Off;
     if (way.turn === Turn.Ahead) return TurnSignal.Off;
     return way.turn === Turn.Left ? TurnSignal.Left : TurnSignal.Right;
@@ -100,7 +113,7 @@ export class TrafficCar implements RoadUser {
 
   get lit(): LitSides {
     const { signal } = this;
-    const bright = isBright(this.clock);
+    const bright = isBright(this.clock, this.blinkTime());
     const both = signal === TurnSignal.Hazard;
     return {
       left: bright && (both || signal === TurnSignal.Left),

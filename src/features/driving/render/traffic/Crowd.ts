@@ -7,7 +7,6 @@ import {
   SphereGeometry,
   Vector3,
   type BufferGeometry,
-  type InstancedMesh,
 } from "three";
 
 import {
@@ -17,7 +16,8 @@ import {
   type Walker,
 } from "@/features/driving/sim";
 
-import { createInstances, merge } from "./instances";
+import { CulledInstances, sortVisible, type Visibility } from "../visibility";
+import { merge } from "./merge";
 
 const SKIN = [0xf0c8a4, 0xd9a47a, 0xa86f48, 0x6e452c] as const;
 const HAIR = [0x1c1613, 0x3d2a1d, 0x7a5533, 0xb89362, 0x8f8f8f] as const;
@@ -32,33 +32,41 @@ const SHOULDER = 1.38;
 /** Length of one step cycle (m) */
 const STRIDE = 1.45;
 
+/** Sphere around a person, standing or lying, from the feet (m) */
+const RADIUS = 2;
+
 /** Different part of the same number for each choice */
 const pick = (colors: readonly number[], style: number, digit: number) =>
   colors[Math.floor(style / digit) % colors.length];
 
 const createPart = (geometry: BufferGeometry, count: number) =>
-  createInstances(
+  new CulledInstances(
     geometry,
     new MeshStandardMaterial({ roughness: 0.9 }),
     count,
   );
 
-/** Everybody on the sidewalks. Arms and legs swing with the distance walked */
+/** Everybody in sight on the sidewalks. Arms and legs swing with the distance walked */
 export class Crowd {
   readonly root = new Group();
-  private readonly torsos: InstancedMesh;
-  private readonly heads: InstancedMesh;
-  private readonly hair: InstancedMesh;
-  private readonly legs: InstancedMesh;
-  private readonly arms: InstancedMesh;
+  private readonly torsos: CulledInstances;
+  private readonly heads: CulledInstances;
+  private readonly hair: CulledInstances;
+  private readonly legs: CulledInstances;
+  private readonly arms: CulledInstances;
   private readonly heights: number[];
   /** How far each one has fallen, 0 to 1 */
   private readonly fallen: number[];
+  /** Last frame each one was drawn in */
+  private readonly seen: number[];
+  private frame = 0;
 
   private readonly body = new Matrix4();
   private readonly limb = new Matrix4();
   private readonly lie = new Matrix4();
   private readonly size = new Vector3();
+  private readonly feet = new Vector3();
+  private readonly color = new Color();
 
   constructor(walkers: readonly Walker[]) {
     const { length } = walkers;
@@ -105,76 +113,102 @@ export class Crowd {
     this.root.add(this.torsos, this.heads, this.hair, this.legs, this.arms);
     this.heights = walkers.map(() => KERB_HEIGHT);
     this.fallen = walkers.map(() => 0);
+    this.seen = walkers.map(() => -1);
 
-    const color = new Color();
-    walkers.forEach(({ style }, index) => {
-      const top = pick(TOPS, style, 1);
-      const legs = pick(LEGS, style, 10);
-      this.torsos.setColorAt(index, color.set(top));
-      this.heads.setColorAt(index, color.set(pick(SKIN, style, 100)));
-      this.hair.setColorAt(index, color.set(pick(HAIR, style, 1000)));
-      for (const side of [0, 1]) {
-        this.legs.setColorAt(index * 2 + side, color.set(legs));
-        this.arms.setColorAt(index * 2 + side, color.set(top));
-      }
-    });
+    // Before the first draw, or the shaders would not know about colors
+    walkers.forEach((walker, slot) => this.colorize(walker, slot));
   }
 
   /**
    * @param walkers - same people as in the constructor
    * @param place - to know who is on the kerb
    * @param elapsed - frame time (s)
+   * @param visibility - what this frame can show
+   * @param distance - farther than this they are not drawn (m)
    */
   update(
     walkers: readonly Walker[],
     place: DrivingPlace,
     elapsed: number,
+    visibility: Visibility,
+    distance: number,
   ): void {
-    walkers.forEach((walker, index) => {
-      const { x, z, yaw, style, walked, speed, down } = walker;
-      const onRoad = place.surfaceAt(x, z).kind === SurfaceKind.Asphalt;
-      const ease = Math.min(1, elapsed * 9);
-      this.heights[index] +=
-        ((onRoad ? 0 : KERB_HEIGHT) - this.heights[index]) * ease;
-      this.fallen[index] += ((down > 0.6 ? 1 : 0) - this.fallen[index]) * ease;
-
-      const size = 0.93 + ((style >> 4) % 15) / 100;
-      const fall = this.fallen[index];
-      this.lie.makeRotationX((-fall * Math.PI) / 2);
-      this.body
-        .makeRotationY(yaw)
-        .multiply(this.lie)
-        .scale(this.size.setScalar(size))
-        .setPosition(x, this.heights[index] + fall * 0.14, z);
+    const { items, shadows } = sortVisible(
+      walkers.length,
+      visibility,
+      (index) => this.feet.set(walkers[index].x, 0, walkers[index].z),
+      () => RADIUS,
+      distance,
+    );
+    this.frame += 1;
+    items.forEach((item, slot) => {
+      const walker = walkers[item];
+      this.stand(walker, item, place, elapsed);
       for (const mesh of [this.torsos, this.heads, this.hair])
-        mesh.setMatrixAt(index, this.body);
-
-      const swing =
-        Math.sin((walked / STRIDE) * Math.PI * 2) * Math.min(1, speed) * 0.5;
-      for (const side of [0, 1]) {
-        const out = side === 0 ? 1 : -1;
-        this.attach(this.legs, index * 2 + side, out * 0.09, HIP, swing * out);
-        this.attach(
-          this.arms,
-          index * 2 + side,
-          out * 0.235,
-          SHOULDER,
-          -swing * out * 0.8,
-        );
-      }
+        mesh.setMatrixAt(slot, this.body);
+      this.swingLimbs(walker, slot);
+      this.colorize(walker, slot);
     });
-    for (const mesh of [
-      this.torsos,
-      this.heads,
-      this.hair,
-      this.legs,
-      this.arms,
-    ])
-      mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of [this.torsos, this.heads, this.hair])
+      mesh.show(items.length, shadows);
+    for (const mesh of [this.legs, this.arms])
+      mesh.show(items.length * 2, shadows * 2);
+  }
+
+  /** Puts the body where the person is, on the kerb or off it */
+  private stand(
+    { x, z, yaw, style, down }: Walker,
+    index: number,
+    place: DrivingPlace,
+    elapsed: number,
+  ): void {
+    const onRoad = place.surfaceAt(x, z) === SurfaceKind.Asphalt;
+    // Who was out of sight appears in its place, without sliding there
+    const wasSeen = this.seen[index] === this.frame - 1;
+    this.seen[index] = this.frame;
+    const ease = wasSeen ? Math.min(1, elapsed * 9) : 1;
+    this.heights[index] +=
+      ((onRoad ? 0 : KERB_HEIGHT) - this.heights[index]) * ease;
+    this.fallen[index] += ((down > 0.6 ? 1 : 0) - this.fallen[index]) * ease;
+
+    const size = 0.93 + ((style >> 4) % 15) / 100;
+    const fall = this.fallen[index];
+    this.lie.makeRotationX((-fall * Math.PI) / 2);
+    this.body
+      .makeRotationY(yaw)
+      .multiply(this.lie)
+      .scale(this.size.setScalar(size))
+      .setPosition(x, this.heights[index] + fall * 0.14, z);
+  }
+
+  private swingLimbs({ walked, speed }: Walker, slot: number): void {
+    const swing =
+      Math.sin((walked / STRIDE) * Math.PI * 2) * Math.min(1, speed) * 0.5;
+    for (const side of [0, 1]) {
+      const out = side === 0 ? 1 : -1;
+      const copy = slot * 2 + side;
+      this.attach(this.legs, copy, out * 0.09, HIP, swing * out);
+      this.attach(this.arms, copy, out * 0.235, SHOULDER, -swing * out * 0.8);
+    }
+  }
+
+  /** The copies of a person change place every frame, so its colors follow */
+  private colorize({ style }: Walker, slot: number): void {
+    const paint = (mesh: CulledInstances, copy: number, color: number) =>
+      mesh.setColorAt(copy, this.color.set(color));
+    const top = pick(TOPS, style, 1);
+    const legs = pick(LEGS, style, 10);
+    paint(this.torsos, slot, top);
+    paint(this.heads, slot, pick(SKIN, style, 100));
+    paint(this.hair, slot, pick(HAIR, style, 1000));
+    for (const side of [0, 1]) {
+      paint(this.legs, slot * 2 + side, legs);
+      paint(this.arms, slot * 2 + side, top);
+    }
   }
 
   private attach(
-    mesh: InstancedMesh,
+    mesh: CulledInstances,
     index: number,
     x: number,
     y: number,

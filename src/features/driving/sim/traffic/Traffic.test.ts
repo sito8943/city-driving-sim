@@ -56,7 +56,7 @@ describe("traffic", () => {
       });
       if (step % 12 !== 0) continue;
       for (const walker of people.walkers) {
-        const { kind } = sim.place.surfaceAt(walker.x, walker.z);
+        const kind = sim.place.surfaceAt(walker.x, walker.z);
         const onRoad = kind === SurfaceKind.Asphalt;
         if (onRoad && walker.way.crossing) report.crossings += 1 / 10;
         if (onRoad && !walker.way.crossing) report.jaywalking += 1;
@@ -69,7 +69,7 @@ describe("traffic", () => {
         }
       }
       cars.forEach((car, index) => {
-        if (sim.place.surfaceAt(car.x, car.z).kind !== SurfaceKind.Asphalt)
+        if (sim.place.surfaceAt(car.x, car.z) !== SurfaceKind.Asphalt)
           report.offRoad += 1;
         const { leg } = car;
         const { street } = (leg.kind === "way" ? leg.from : leg).approach;

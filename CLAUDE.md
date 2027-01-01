@@ -14,7 +14,7 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 ## Structure (`src/features/driving/`)
 
 - `sim/`: `tire` (combined slip + relaxation), `powertrain` (engine, clutch, gearbox), `vehicle` (suspension, ABS, TC), `place` (what any place offers), `track` and `city` (the two places), `surface` (grip), `traffic` (lanes, footpaths, other cars and people; city only), `DrivingSim` (Rapier world, 120 Hz fixed step)
-- `input/` keyboard and gamepad, `render/` Three.js, `setup/` saved car setup, `flags/` live switches, `game/` frame loop, `components/` + `pages/` UI
+- `input/` keyboard and gamepad, `render/` Three.js, `setup/` saved car setup, `flags/` live switches, `config/` live numbers, `game/` frame loop, `components/` + `pages/` UI
 
 ## Conventions
 
@@ -28,7 +28,21 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 
 - `features`: on/off switches. `tuning`: numbers behind steering and aids. `setup`: forces any `CarSetup` value and greys it out for the player.
 - A new car function needs a switch in `CarFeatures` (or `VehicleFeatures`), its stock value and an entry in the file; a test checks that none is missing.
-- Stock values live in `sim/vehicle/constants.ts`: once a value is proven, move it there and restore the file. Flag changes show up in the drive log as `flags` lines.
+- Stock values live in `sim/vehicle/constants.ts` (tuning) and `flags/constants.ts`: once a value is proven, move it there and restore the file. Flag changes show up in the drive log as `flags` lines.
+
+## Game config
+
+`public/game-config.json` holds every other number that can be tuned (car, surfaces, traffic, people, lights, graphics, camera, controls), read live like the flags.
+
+- No tunable number in the middle of the code: add it to the `options.ts` of its part as `number(stock, min, max)` with its meaning and unit, and to the file. A test checks that file and stock values are the same.
+- Parts get their options as an object that the simulation changes in place (`DrivingSim.configure`): read them when they are used, never copy them in a constructor.
+- Not options: measures of the 3D models, the city map (`sim/city/constants.ts`) and the track, tire curve (`sim/tire`), colors, and tolerances of an algorithm. Those are named constants.
+
+## Drawing only what is seen
+
+- Anything repeated uses `render/visibility`: `StaticInstances` for what never moves, `CulledInstances` + `sortVisible` for what does. Copies change place every frame, so matrix and color are written together.
+- A new camera (mirror, map) has to be in the list given to `Visibility.update`, or things disappear from it.
+- Pixels cost more than triangles here. Solid things in front are drawn first, ground and sky last (`renderOrder`).
 
 ## Drive log
 

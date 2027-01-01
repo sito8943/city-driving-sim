@@ -1,19 +1,17 @@
-import { TurnSignal } from "@/features/driving/sim";
+import { STOCK_SIM, TurnSignal } from "@/features/driving/sim";
 
 import type { Telemetry } from "./types";
 
-/** Seconds between dashboard updates */
-export const TELEMETRY_INTERVAL = 1 / 20;
+/** Longest frame that counts: after a pause, time does not jump (s) */
+export const LONGEST_FRAME = 0.1;
 
-/** Other cars and people in the city */
-export const TRAFFIC = { cars: 40, people: 80 };
-
-/** Excess allowed before the sign blinks (km/h) */
-export const SPEED_TOLERANCE = 3;
+/** Pedal travel that turns the brake lights on */
+export const BRAKE_LIGHTS = 0.02;
 
 export const IDLE_TELEMETRY: Telemetry = {
   speed: 0,
   rpm: 0,
+  limiterRpm: STOCK_SIM.car.limiterRpm,
   gear: 1,
   throttle: 0,
   brake: 0,

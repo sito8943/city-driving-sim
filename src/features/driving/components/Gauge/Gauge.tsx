@@ -1,19 +1,23 @@
 import { useTranslation } from "react-i18next";
 
-import { LIMITER_RPM } from "@/features/driving/sim";
-
 import { MAX_RPM, RADIUS, SWEEP } from "./constants";
 import { arcPath, gearLabel, polar } from "./utils";
 
 import "./styles.css";
 
-type GaugeProps = { rpm: number; speed: number; gear: number };
+type GaugeProps = {
+  rpm: number;
+  /** Engine speed where the red zone ends */
+  limiterRpm: number;
+  speed: number;
+  gear: number;
+};
 
 /** Rev counter with speed and gear in the middle */
-function Gauge({ rpm, speed, gear }: GaugeProps) {
+function Gauge({ rpm, limiterRpm, speed, gear }: GaugeProps) {
   const { t } = useTranslation();
   const share = Math.min(1, rpm / MAX_RPM);
-  const limit = LIMITER_RPM / MAX_RPM;
+  const limit = Math.min(1, limiterRpm / MAX_RPM);
 
   return (
     <svg

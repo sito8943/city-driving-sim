@@ -42,7 +42,7 @@ export type Approach = {
   stop: { x: number; z: number };
   /** Pole of the traffic light or stop sign */
   post: { x: number; z: number };
-  /** Seconds this junction runs ahead of the city clock */
+  /** Share of a light cycle this junction runs ahead of the city clock */
   offset: number;
 };
 

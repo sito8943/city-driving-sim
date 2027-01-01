@@ -4,6 +4,8 @@ import type { LitSides, SpeedNotice } from "@/features/driving/sim";
 export type DashboardReadings = {
   gear: number;
   speed: number;
+  /** Engine speed where the red zone ends */
+  limiterRpm: number;
   abs: boolean;
   tractionControl: boolean;
   stability: boolean;

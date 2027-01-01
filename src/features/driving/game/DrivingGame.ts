@@ -1,6 +1,7 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import { Vector3 } from "three";
 
+import type { GameConfig } from "@/features/driving/config";
 import { STOCK_FLAGS, type CarFlags } from "@/features/driving/flags";
 import {
   DriverCommand,
@@ -17,12 +18,7 @@ import {
 } from "@/features/driving/sim";
 
 import { DriveRecorder } from "./DriveRecorder";
-import {
-  IDLE_TELEMETRY,
-  SPEED_TOLERANCE,
-  TELEMETRY_INTERVAL,
-  TRAFFIC,
-} from "./constants";
+import { BRAKE_LIGHTS, IDLE_TELEMETRY, LONGEST_FRAME } from "./constants";
 import type { GameHandlers, GameOptions, Telemetry } from "./types";
 
 /** Runs input, physics and drawing. React only sees the telemetry */
@@ -40,10 +36,14 @@ export class DrivingGame {
   private readonly listeners = new Set<() => void>();
   private readonly heading = new Vector3();
   private flags = STOCK_FLAGS;
+  private config: Readonly<GameConfig>;
   private telemetry = IDLE_TELEMETRY;
   private frame = 0;
   private lastTime = 0;
   private sinceTelemetry = 0;
+  private sinceDraw = 0;
+  /** Something changed: draw the next frame even if the game is paused */
+  private outdated = true;
   private paused = false;
 
   /**
@@ -56,18 +56,28 @@ export class DrivingGame {
     return new DrivingGame(options);
   }
 
-  private constructor({ canvas, setup, place, ...handlers }: GameOptions) {
+  private constructor({
+    canvas,
+    setup,
+    place,
+    config,
+    ...handlers
+  }: GameOptions) {
     this.handlers = handlers;
-    this.sim = new DrivingSim(RAPIER, setup, createPlace(place), TRAFFIC);
+    this.config = config;
+    this.sim = new DrivingSim(RAPIER, setup, createPlace(place), config);
     this.renderer = new SceneRenderer(canvas, this.sim);
     this.input = new InputManager(this.onCommand, (key, down) =>
       this.recorder?.add("key", { key, down }),
     );
-    this.resizeObserver = new ResizeObserver(() =>
-      this.renderer.resize(canvas.clientWidth, canvas.clientHeight),
-    );
+    const fit = () => {
+      this.renderer.resize(canvas.clientWidth, canvas.clientHeight);
+      this.outdated = true;
+    };
+    this.resizeObserver = new ResizeObserver(fit);
     this.resizeObserver.observe(canvas);
-    this.renderer.resize(canvas.clientWidth, canvas.clientHeight);
+    fit();
+    this.configure(config);
     this.frame = requestAnimationFrame(this.onFrame);
   }
 
@@ -98,6 +108,17 @@ export class DrivingGame {
     this.sim.vehicle.applySetup(setup);
   }
 
+  /** Changes how everything behaves while it runs */
+  configure(config: Readonly<GameConfig>): void {
+    this.config = config;
+    this.sim.configure(config);
+    this.renderer.configure(config);
+    this.input.options = config.controls;
+    this.reverseAssist.options = config.controls;
+    this.outdated = true;
+    this.recorder?.add("config", config);
+  }
+
   /** Switches parts of the car while it drives */
   applyFlags(flags: CarFlags): void {
     this.flags = flags;
@@ -115,10 +136,12 @@ export class DrivingGame {
   reset(): void {
     this.sim.reset();
     this.renderer.reset();
+    this.outdated = true;
   }
 
   nextCamera(): void {
     this.renderer.chaseCamera.next();
+    this.outdated = true;
   }
 
   private readonly onCommand = (command: DriverCommand): void => {
@@ -165,7 +188,7 @@ export class DrivingGame {
   private readonly onFrame = (time: number): void => {
     this.frame = requestAnimationFrame(this.onFrame);
     const elapsed = Math.min(
-      0.1,
+      LONGEST_FRAME,
       Math.max(0, (time - (this.lastTime || time)) / 1000),
     );
     this.lastTime = time;
@@ -174,20 +197,32 @@ export class DrivingGame {
       ? this.reverseAssist.apply(pressed, this.sim.vehicle)
       : pressed;
     if (!this.paused) this.sim.advance(elapsed, input);
-    this.renderer.render(this.sim, {
-      braking: input.brake > 0.02,
-      elapsed,
-      readings: this.telemetry,
-      mirrors: this.flags.features.mirrors,
-    });
+    this.draw(input, elapsed);
 
     this.sinceTelemetry += elapsed;
-    if (this.paused || this.sinceTelemetry < TELEMETRY_INTERVAL) return;
+    if (this.paused) return;
+    if (this.sinceTelemetry < 1 / this.config.dashboard.refreshRate) return;
     this.sinceTelemetry = 0;
     this.telemetry = this.readTelemetry(input);
     this.record(input);
     for (const listener of this.listeners) listener();
   };
+
+  /** Nothing moves while paused, so a few pictures per second are enough */
+  private draw(input: DriverInput, elapsed: number): void {
+    this.sinceDraw += elapsed;
+    const wait = this.paused ? 1 / this.config.graphics.pausedFps : 0;
+    if (!this.outdated && this.sinceDraw < wait) return;
+    this.sinceDraw = 0;
+    this.outdated = false;
+    this.renderer.render(this.sim, {
+      braking: input.brake > BRAKE_LIGHTS,
+      elapsed,
+      fullSpeed: !this.paused,
+      readings: this.telemetry,
+      mirrors: this.flags.features.mirrors,
+    });
+  }
 
   private record(input: DriverInput): void {
     const { vehicle, carPose, place } = this.sim;
@@ -199,7 +234,7 @@ export class DrivingGame {
       yawRate: (vehicle.body.angvel().y * 180) / Math.PI,
       x,
       z,
-      surface: place.surfaceAt(x, z).kind,
+      surface: place.surfaceAt(x, z),
       fromCenter: Math.min(999, place.distanceToCenter(x, z)),
       place: place.id,
       setup: vehicle.setup,
@@ -216,6 +251,7 @@ export class DrivingGame {
     return {
       speed,
       rpm: vehicle.powertrain.rpm,
+      limiterRpm: this.config.car.limiterRpm,
       gear: vehicle.powertrain.gear,
       throttle: input.throttle,
       brake: input.brake,
@@ -226,7 +262,8 @@ export class DrivingGame {
       signal: signals.active,
       arrows: signals.lit,
       notice,
-      tooFast: !!notice && speed > notice.kmh + SPEED_TOLERANCE,
+      tooFast:
+        !!notice && speed > notice.kmh + this.config.dashboard.speedTolerance,
       inside: this.renderer.chaseCamera.inside,
       lateralG: vehicle.acceleration.left,
       forwardG: vehicle.acceleration.forward,

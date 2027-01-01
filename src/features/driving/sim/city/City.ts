@@ -7,11 +7,7 @@ import {
   type Solid,
   type SpeedNotice,
 } from "@/features/driving/sim/place";
-import {
-  SurfaceKind,
-  SURFACES,
-  type Surface,
-} from "@/features/driving/sim/surface";
+import { SurfaceKind } from "@/features/driving/sim/surface";
 
 import {
   COLUMNS,
@@ -34,7 +30,8 @@ import {
   roundedOutline,
   shrink,
 } from "./layout";
-import { lightAt, redTimeLeft } from "./signals";
+import { STOCK_LIGHTS, type LightOptions } from "./options";
+import { cycleOf, lightAt, redTimeLeft } from "./signals";
 import { Control, type Approach, type Area, type LightColor } from "./types";
 
 const inside = ({ minX, maxX, minZ, maxZ }: Area, x: number, z: number) =>
@@ -95,6 +92,8 @@ export class City implements DrivingPlace {
   readonly hulls: readonly Float32Array[];
   /** City clock (s), which drives the traffic lights */
   seconds = 0;
+  /** How long each color of the traffic lights lasts */
+  lights: Readonly<LightOptions> = STOCK_LIGHTS;
 
   constructor() {
     this.solids = [
@@ -132,17 +131,15 @@ export class City implements DrivingPlace {
     );
   }
 
-  readonly surfaceAt = (x: number, z: number): Surface => {
+  readonly surfaceAt = (x: number, z: number): SurfaceKind => {
     if (!inside(CITY, x, z))
-      return SURFACES[
-        inside(shrink(CITY, -SIDEWALK_WIDTH), x, z)
-          ? SurfaceKind.Sidewalk
-          : SurfaceKind.Grass
-      ];
+      return inside(shrink(CITY, -SIDEWALK_WIDTH), x, z)
+        ? SurfaceKind.Sidewalk
+        : SurfaceKind.Grass;
     const block = this.blocks.find((area) => insideRounded(area, x, z));
-    if (!block) return SURFACES[SurfaceKind.Asphalt];
+    if (!block) return SurfaceKind.Asphalt;
     const onGrass = block.park && inside(shrink(block, SIDEWALK_WIDTH), x, z);
-    return SURFACES[onGrass ? SurfaceKind.Grass : SurfaceKind.Sidewalk];
+    return onGrass ? SurfaceKind.Grass : SurfaceKind.Sidewalk;
   };
 
   distanceToCenter(x: number, z: number): number {
@@ -171,7 +168,7 @@ export class City implements DrivingPlace {
    */
   lightFor({ control, axis, offset }: Approach): LightColor | undefined {
     return control === Control.Signal
-      ? lightAt(axis, this.seconds + offset)
+      ? lightAt(axis, this.clockAt(offset), this.lights)
       : undefined;
   }
 
@@ -180,7 +177,11 @@ export class City implements DrivingPlace {
    * @returns seconds its drivers still have to wait, or 0 unless it is red
    */
   redTimeFor({ axis, offset }: Approach): number {
-    return redTimeLeft(axis, this.seconds + offset);
+    return redTimeLeft(axis, this.clockAt(offset), this.lights);
+  }
+
+  private clockAt(offset: number): number {
+    return this.seconds + offset * cycleOf(this.lights);
   }
 
   private outerSidewalks(): Solid[] {

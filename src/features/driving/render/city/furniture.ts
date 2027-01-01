@@ -5,7 +5,6 @@ import {
   CylinderGeometry,
   Group,
   IcosahedronGeometry,
-  InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -26,6 +25,7 @@ import {
   type Post,
 } from "@/features/driving/sim";
 
+import { StaticInstances } from "../visibility";
 import {
   arrowTexture,
   crossingTexture,
@@ -44,17 +44,19 @@ const repeat = (
   geometry: BufferGeometry,
   material: Material,
   places: readonly Post[],
-  shadow = true,
-): InstancedMesh => {
-  const mesh = new InstancedMesh(geometry, material, places.length);
-  const matrix = new Matrix4();
-  places.forEach(({ x, z, yaw }, index) =>
-    mesh.setMatrixAt(index, matrix.makeRotationY(yaw).setPosition(x, 0, z)),
+  options?: { small?: boolean; castShadow?: boolean },
+): StaticInstances =>
+  new StaticInstances(
+    geometry,
+    material,
+    places.map(({ x, z, yaw }) =>
+      new Matrix4().makeRotationY(yaw).setPosition(x, 0, z),
+    ),
+    options,
   );
-  mesh.castShadow = shadow;
-  mesh.receiveShadow = true;
-  return mesh;
-};
+
+/** Small, and too flat to have a shadow */
+const FLAT = { small: true, castShadow: false };
 
 const steel = () =>
   new MeshStandardMaterial({
@@ -111,8 +113,8 @@ const createPlates = (
     .rotateX(Math.PI / 2)
     .translate(0, height, 0.06);
   group.add(
-    repeat(pole(0.04, height + size / 2), steel(), places),
-    repeat(back, steel(), places),
+    repeat(pole(0.04, height + size / 2), steel(), places, { small: true }),
+    repeat(back, steel(), places, { small: true }),
     repeat(
       new PlaneGeometry(size, size).translate(0, height, 0.075),
       new MeshStandardMaterial({
@@ -121,7 +123,7 @@ const createPlates = (
         roughness: 0.5,
       }),
       places,
-      false,
+      FLAT,
     ),
   );
   return group;
@@ -168,7 +170,7 @@ export const createNamePlates = ({ namePlates }: City): Group => {
         geometry,
         new MeshStandardMaterial({ map: plateTexture(name), roughness: 0.4 }),
         namePlates.filter((plate) => plate.name === name),
-        false,
+        FLAT,
       ),
     );
   return group;
@@ -210,7 +212,7 @@ export const createRoadMarks = ({ approaches }: City): Group => {
           roughness: 0.75,
         }),
         places,
-        false,
+        FLAT,
       ),
     );
   add(
@@ -255,26 +257,24 @@ export const createTrees = (
   const crown = new IcosahedronGeometry(1.75, 1)
     .scale(1, 0.9, 1)
     .translate(0, 3.7, 0);
-  const parts = [
-    new InstancedMesh(trunk, bark, trees.length),
-    new InstancedMesh(crown, leaves, trees.length),
-  ];
-  const matrix = new Matrix4();
-  trees.forEach(([x, z, size], index) => {
-    matrix.compose(
+  const places = trees.map(([x, z, size]) =>
+    new Matrix4().compose(
       new Vector3(x, KERB_HEIGHT, z),
       new Quaternion().setFromAxisAngle(UP, x * 7 + z),
       new Vector3(size, size, size),
-    );
-    for (const part of parts) part.setMatrixAt(index, matrix);
+    ),
+  );
+  const colors = trees.map((_, index) => {
     const shade = ((index * 7) % 10) / 10;
-    parts[1].setColorAt(
-      index,
-      new Color().setHSL(0.25 + shade * 0.05, 0.36, 0.2 + shade * 0.07),
-    );
+    return new Color().setHSL(0.25 + shade * 0.05, 0.36, 0.2 + shade * 0.07);
   });
-  for (const part of parts) part.castShadow = true;
-  group.add(...parts);
+  group.add(
+    new StaticInstances(trunk, bark, places, { receiveShadow: false }),
+    new StaticInstances(crown, leaves, places, {
+      receiveShadow: false,
+      colors,
+    }),
+  );
   return group;
 };
 
@@ -289,7 +289,8 @@ const LAMPS = [
 export class TrafficLights {
   readonly root = new Group();
   private readonly city: City;
-  private readonly lamps: InstancedMesh;
+  private readonly lamps: StaticInstances;
+  private readonly colors: Color[];
   private readonly lights: City["approaches"];
   /** Boxes per traffic light: on the post, and over the lane on avenues */
   private readonly heads: Array<{ light: number; matrix: Matrix4 }> = [];
@@ -332,25 +333,24 @@ export class TrafficLights {
       head(0, 2.75);
       if (this.lights[light].street.lanes > 1) head(-reach + 0.3, 5.45);
     });
-    const boxes = new InstancedMesh(
+    const boxes = new StaticInstances(
       new BoxGeometry(0.34, 0.96, 0.22),
       new MeshStandardMaterial({ color: 0x15181a, roughness: 0.6 }),
-      this.heads.length,
+      this.heads.map(({ matrix }) => matrix),
+      { receiveShadow: false },
     );
-    this.lamps = new InstancedMesh(
+    const lampPlaces = this.heads.flatMap(({ matrix }) =>
+      LAMPS.map(({ y }) =>
+        new Matrix4().makeTranslation(0, y, 0.115).premultiply(matrix),
+      ),
+    );
+    this.colors = lampPlaces.map(() => new Color());
+    this.lamps = new StaticInstances(
       new CircleGeometry(0.115, 20),
       new MeshBasicMaterial({ toneMapped: false, fog: false }),
-      this.heads.length * LAMPS.length,
+      lampPlaces,
+      { castShadow: false, colors: this.colors },
     );
-    const place = new Matrix4();
-    this.heads.forEach(({ matrix }, index) => {
-      boxes.setMatrixAt(index, matrix);
-      LAMPS.forEach(({ y }, lamp) => {
-        place.makeTranslation(0, y, 0.115).premultiply(matrix);
-        this.lamps.setMatrixAt(index * LAMPS.length + lamp, place);
-      });
-    });
-    boxes.castShadow = true;
     this.root.add(boxes, this.lamps);
     this.update();
   }
@@ -360,15 +360,13 @@ export class TrafficLights {
     const shown = colors.join();
     if (shown === this.shown) return;
     this.shown = shown;
-    const paint = new Color();
     this.heads.forEach(({ light }, index) =>
       LAMPS.forEach(({ color, on, off }, lamp) =>
-        this.lamps.setColorAt(
-          index * LAMPS.length + lamp,
-          paint.set(colors[light] === color ? on : off),
+        this.colors[index * LAMPS.length + lamp].set(
+          colors[light] === color ? on : off,
         ),
       ),
     );
-    if (this.lamps.instanceColor) this.lamps.instanceColor.needsUpdate = true;
+    this.lamps.refreshColors();
   }
 }
