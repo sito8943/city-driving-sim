@@ -1,13 +1,13 @@
 # Changelog
 
-## 0.2.0 - Unreleased
+## 0.2.0 - 2027-01-01
 
 ### Features
 
-- Small city: two avenues, side streets, buildings, parks, kerbs and street lamps
-- Traffic lights that change, stop signs, zebra crossings and speed limits of 30 and 50
-- Speed limit of the current street on the dashboard
-- Choice between the city and the test track, remembered for the next visit
+- Small city: two avenues, side streets, buildings, parks, kerbs and street lamps (`43941ec`)
+- Traffic lights that change, stop signs, zebra crossings and speed limits of 30 and 50 (`43941ec`)
+- Speed limit of the current street on the dashboard (`43941ec`)
+- Choice between the city and the test track, remembered for the next visit (`43941ec`)
 
 ## 0.1.0 - 2027-01-01
 
