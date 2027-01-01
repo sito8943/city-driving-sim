@@ -42,6 +42,23 @@ export const LINE_SPACE = 0.8;
 /** Braking needed that makes a driver go on at amber (m/s2) */
 export const TOO_LATE = 3.5;
 
+/** Distance kept to people who walk on the road (m) */
+export const PERSON_SPACE = 1.3;
+
+/** Share of those distances that is given up in a surprise */
+export const SPARE_ROOM = 0.3;
+
+/** Braking that turns the brake lights on, and off again (m/s2) */
+export const BRAKE_LIGHT = {
+  on: 0.7,
+  off: 0.2,
+  /** Slower than this they stay on until the car stops (m/s) */
+  rolling: 1,
+} as const;
+
+/** Drivers measure the gap to others this exactly (m) */
+export const GAP_DETAIL = 0.02;
+
 /** Distance cars keep to people on a crossing (m) */
 export const CROSSING_SPACE = 1;
 

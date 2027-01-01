@@ -6,9 +6,10 @@
 
 - Turn signals that cancel after the turn, and hazard lights: keys Z, X and H, or the D-pad
 - Traffic in the city: cars that keep their lane and obey limits, lights and stop signs
+- Other drivers brake softly and no harder than they need to, and their cars dip and lean on the suspension
 - People who walk on the sidewalks and use the crossings. Cars let them pass
 - Collisions with other cars, which slide, stop and turn on their hazard lights
-- `game-config.json`: 100 numbers of the car, traffic, lights, graphics and controls that change live, without a build
+- `game-config.json`: 108 numbers of the car, traffic, lights, graphics and controls that change live, without a build
 - Sharpness that adapts to the device to keep 60 pictures per second
 - Pedestrian crossing signs, street name plates, lane arrows and STOP painted on the road
 

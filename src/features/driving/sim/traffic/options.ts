@@ -8,12 +8,19 @@ export const TRAFFIC_OPTIONS = {
   brake: number(2.4, 0.5, 8),
   /** Hardest braking, in an emergency (m/s2) */
   panic: number(8, 3, 12),
+  /** How fast the foot moves, calm and in an emergency (m/s3) */
+  pedal: number(6, 0.5, 100),
+  slam: number(40, 1, 400),
   /** Braking before a turn (m/s2) */
   turnBrake: number(1.4, 0.3, 6),
   /** Sideways acceleration in turns (m/s2) */
   cornering: number(2, 0.5, 8),
   /** Time kept to the car in front (s) */
   headway: number(1.3, 0.3, 5),
+  /** The same, to stop lines and to people (s) */
+  lineHeadway: number(0.8, 0, 5),
+  /** Braking in a surprise, compared with the least that avoids a hit */
+  firmness: number(1.2, 1, 5),
   /** Distance kept to it when stopped (m) */
   space: number(1.8, 0.5, 8),
   /** Share of the speed limit of the slowest and the fastest driver */
@@ -30,6 +37,12 @@ export const TRAFFIC_OPTIONS = {
   crashLeave: number(15, 1, 600),
   /** Nobody is near when the player is this far away (m) */
   crashDistance: number(60, 20, 120),
+  /** Nose dip and lean in turns, per g of acceleration (degrees) */
+  dive: number(4, 0, 15),
+  lean: number(7, 0, 20),
+  /** Body on its suspension: swings per second, and how soon they end */
+  bounce: number(1.4, 0.3, 5),
+  bounceDamping: number(0.35, 0.05, 2),
 } as const;
 
 /** People on the sidewalks */

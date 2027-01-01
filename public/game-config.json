@@ -96,9 +96,13 @@
     "accelerate": 1.7,
     "brake": 2.4,
     "panic": 8,
+    "pedal": 6,
+    "slam": 40,
     "turnBrake": 1.4,
     "cornering": 2,
     "headway": 1.3,
+    "lineHeadway": 0.8,
+    "firmness": 1.2,
     "space": 1.8,
     "slowestDriver": 0.86,
     "fastestDriver": 1.02,
@@ -107,7 +111,11 @@
     "signalDistance": 35,
     "crashCalm": 3,
     "crashLeave": 15,
-    "crashDistance": 60
+    "crashDistance": 60,
+    "dive": 4,
+    "lean": 7,
+    "bounce": 1.4,
+    "bounceDamping": 0.35
   },
   "pedestrians": {
     "people": 80,

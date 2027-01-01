@@ -51,7 +51,7 @@ Wrong names or values are ignored and listed in the browser console.
 
 ### Everything else: `game-config.json`
 
-`public/game-config.json` holds the 100 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
+`public/game-config.json` holds the 108 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
 
 | Section         | What it controls                                   | Example                    |
 | --------------- | -------------------------------------------------- | -------------------------- |

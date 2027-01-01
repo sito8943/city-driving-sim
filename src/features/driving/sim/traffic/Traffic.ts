@@ -16,9 +16,12 @@ import {
   CAR_COLORS,
   CROSSING_RANGE,
   CROSSING_SPACE,
+  GAP_DETAIL,
   LINE_SPACE,
+  PERSON_SPACE,
   PLAYER_RANGE,
   ROOM,
+  SPARE_ROOM,
   THINK_STEPS,
   TOO_LATE,
 } from "./constants";
@@ -229,29 +232,53 @@ export class Traffic {
   }
 
   private think(car: TrafficCar, seconds: number): void {
-    const { accelerate, brake, headway, space, panic } = this.rules.traffic;
+    const { accelerate, brake, headway, lineHeadway, space, panic, firmness } =
+      this.rules.traffic;
     const wanted = this.comfortableSpeed(car);
     const free = (car.speed / wanted) ** 4;
+    /** Braking that just avoids everything ahead (m/s2) */
+    let needed = 0;
     /** Distance a driver wants to something, compared with the real one */
-    const closeness = (gap: number, speed: number, room: number) => {
+    const closeness = (
+      gap: number,
+      speed: number,
+      room: number,
+      time: number,
+    ) => {
       const closing =
         (car.speed * (car.speed - speed)) / (2 * Math.sqrt(accelerate * brake));
-      const comfortable = room + Math.max(0, car.speed * headway + closing);
+      const comfortable = room + Math.max(0, car.speed * time + closing);
+      const rest = gap - room * SPARE_ROOM;
+      needed = Math.max(
+        needed,
+        brakingFor(Math.max(0, car.speed - speed), rest),
+      );
       return (comfortable / Math.max(0.1, gap)) ** 2;
     };
     let pressure = 0;
     const line = this.lineAhead(car, seconds);
-    if (line !== undefined) pressure = closeness(line + 0.5, 0, LINE_SPACE);
+    if (line !== undefined)
+      pressure = closeness(line + 0.5, 0, LINE_SPACE, lineHeadway);
     const crossing = this.crossingAhead(car);
     if (crossing !== undefined)
-      pressure = Math.max(pressure, closeness(crossing + 0.5, 0, LINE_SPACE));
+      pressure = Math.max(
+        pressure,
+        closeness(crossing + 0.5, 0, LINE_SPACE, lineHeadway),
+      );
     const obstacle = this.obstacleAhead(car);
     if (obstacle)
       pressure = Math.max(
         pressure,
-        closeness(obstacle.gap, obstacle.speed, space),
+        closeness(
+          obstacle.gap,
+          obstacle.speed,
+          obstacle.person ? PERSON_SPACE : space,
+          obstacle.person ? lineHeadway : headway,
+        ),
       );
-    car.acceleration = Math.max(-panic, accelerate * (1 - free - pressure));
+    // Surprises do not scare drivers into braking more than it takes
+    const hardest = Math.min(panic, Math.max(brake, needed * firmness));
+    car.wanted = Math.max(-hardest, accelerate * (1 - free - pressure));
   }
 
   /** Speed limit, or less when a turn comes */
@@ -409,7 +436,7 @@ export class Traffic {
   /** Closest thing in the way, whoever it is */
   private obstacleAhead(
     car: TrafficCar,
-  ): { gap: number; speed: number } | undefined {
+  ): { gap: number; speed: number; person?: boolean } | undefined {
     const horizon = CAR.halfLength + 8 + car.speed * 4;
     const users: RoadUser[] = [this.player, ...this.cars].filter(
       (other) => other !== car && apart(car, other) < horizon + 4,
@@ -421,26 +448,45 @@ export class Traffic {
       : [];
     if (users.length === 0 && walkers.length === 0) return undefined;
     const reach = CIRCLE_RADIUS + CAR.halfWidth;
+    const meets = ({ x, z, heading }: RoadUser, spot: Spot) =>
+      CIRCLES.some(
+        (along) =>
+          Math.hypot(
+            x + heading.x * along - spot.x,
+            z + heading.z * along - spot.z,
+          ) < reach,
+      );
+    const steps = (a: Spot, b: Spot) => apart(a, b) < CAR.halfWidth + 0.5;
+    /** Found somewhere in the last meter: looks closer, or cars would jerk */
+    const gapTo = (ahead: number, hits: (spot: Spot) => boolean) => {
+      let [free, taken] = [Math.max(CAR.halfLength, ahead - 1), ahead];
+      while (taken - free > GAP_DETAIL) {
+        const middle = (free + taken) / 2;
+        if (hits(car.spotAhead(middle))) taken = middle;
+        else free = middle;
+      }
+      return taken - CAR.halfLength;
+    };
     for (let ahead = CAR.halfLength; ahead < horizon; ahead += 1) {
       const spot = car.spotAhead(ahead);
-      for (const { x, z, heading, velocity } of users) {
-        const hit = CIRCLES.some(
-          (along) =>
-            Math.hypot(
-              x + heading.x * along - spot.x,
-              z + heading.z * along - spot.z,
-            ) < reach,
-        );
-        if (!hit) continue;
+      for (const user of users) {
+        if (!meets(user, spot)) continue;
+        const { velocity } = user;
         const beyond = car.spotAhead(ahead + 1);
         const speed =
           velocity.x * (beyond.x - spot.x) + velocity.z * (beyond.z - spot.z);
-        return { gap: ahead - CAR.halfLength, speed: Math.max(0, speed) };
+        return {
+          gap: gapTo(ahead, (place) => meets(user, place)),
+          speed: Math.max(0, speed),
+        };
       }
-      const person = walkers.some(
-        ({ x, z }) => Math.hypot(x - spot.x, z - spot.z) < CAR.halfWidth + 0.5,
-      );
-      if (person) return { gap: ahead - CAR.halfLength, speed: 0 };
+      const person = walkers.find((walker) => steps(walker, spot));
+      if (person)
+        return {
+          gap: gapTo(ahead, (place) => steps(person, place)),
+          speed: 0,
+          person: true,
+        };
     }
     return undefined;
   }

@@ -8,9 +8,10 @@ import {
 } from "@/features/driving/sim/turnSignals";
 import { WHEEL_RADIUS } from "@/features/driving/sim/vehicle";
 
-import { CAR } from "./constants";
+import { BRAKE_LIGHT, CAR } from "./constants";
 import type { TrafficOptions } from "./options";
 import type { Spot } from "./Path";
+import { Sway } from "./Sway";
 import { Turn, type Lane, type RoadUser, type Way } from "./types";
 
 const angleBetween = (from: number, to: number) => {
@@ -37,6 +38,8 @@ export class TrafficCar implements RoadUser {
   /** Center of the car, from the start of its leg (m) */
   at = 0;
   speed = 0;
+  /** What the driver wants, and what the pedals give so far (m/s2) */
+  wanted = 0;
   acceleration = 0;
   /** Turn it has reserved in a junction */
   holding: Way | undefined;
@@ -53,6 +56,10 @@ export class TrafficCar implements RoadUser {
   /** Front wheels, positive = left (rad) */
   steerAngle = 0;
   wheelRotation = 0;
+  /** Movement of the body over its wheels */
+  readonly sway = new Sway();
+  /** Brake pedal down, enough for the lights */
+  private slowing = false;
   private clock: number;
 
   constructor(
@@ -122,8 +129,7 @@ export class TrafficCar implements RoadUser {
   }
 
   get braking(): boolean {
-    if (this.loose !== undefined) return true;
-    return this.acceleration < -0.7 || this.speed < 0.1;
+    return this.loose !== undefined || this.slowing || this.speed < 0.1;
   }
 
   /** @param ahead - from the center, also across the next legs (m) */
@@ -146,7 +152,9 @@ export class TrafficCar implements RoadUser {
     this.next = way;
     this.at = at;
     this.speed = 0;
+    this.wanted = 0;
     this.acceleration = 0;
+    this.sway.rest();
     this.holding = undefined;
     this.waited = 0;
     this.attach();
@@ -165,12 +173,23 @@ export class TrafficCar implements RoadUser {
     this.clock += seconds;
     if (this.loose !== undefined) {
       this.loose += seconds;
+      this.sway.step(this.options, 0, 0, seconds);
       return;
     }
+    this.press(seconds);
+    const last = { speed: this.speed, yaw: this.yaw };
     this.speed = Math.max(0, this.speed + this.acceleration * seconds);
+    // Nothing pushes the body once the car stands still
+    if (this.speed === 0) this.acceleration = Math.max(0, this.acceleration);
     this.at += this.speed * seconds;
     this.wheelRotation += (this.speed * seconds) / WHEEL_RADIUS;
     this.aim();
+    this.sway.step(
+      this.options,
+      (this.speed - last.speed) / seconds,
+      (this.speed * angleBetween(last.yaw, this.yaw)) / seconds,
+      seconds,
+    );
     const { x, z } = this.body.translation();
     const yaw = this.bodyYaw();
     this.body.setLinvel(
@@ -225,6 +244,20 @@ export class TrafficCar implements RoadUser {
     this.speed = 0;
     this.body.setGravityScale(0, true);
     this.body.setEnabledRotations(false, true, false, true);
+  }
+
+  /** Moves the foot toward what the driver wants, faster when it is urgent */
+  private press(seconds: number): void {
+    const { brake, panic, pedal, slam } = this.options;
+    const urgency = (-this.wanted - brake) / Math.max(0.1, panic - brake);
+    const share = Math.min(1, Math.max(0, urgency));
+    const reach = (pedal + share * Math.max(0, slam - pedal)) * seconds;
+    const missing = this.wanted - this.acceleration;
+    this.acceleration += Math.min(reach, Math.max(-reach, missing));
+    const { on, off, rolling } = BRAKE_LIGHT;
+    // The foot stays on the pedal until the car stands still
+    const release = this.speed < rolling ? 0 : -off;
+    this.slowing = this.acceleration < (this.slowing ? release : -on);
   }
 
   private get rotation() {

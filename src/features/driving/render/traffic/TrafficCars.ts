@@ -1,6 +1,7 @@
 import {
   Color,
   CylinderGeometry,
+  Euler,
   Group,
   Matrix4,
   Mesh,
@@ -42,6 +43,9 @@ const LAMPS = {
 /** Sphere around a car, from the ground below its middle (m) */
 const RADIUS = 2.4;
 
+/** The body tilts around this height, so it stays over its wheels (m) */
+const TILT_HEIGHT = WHEEL_RADIUS;
+
 const ONE = new Vector3(1, 1, 1);
 const UP = new Vector3(0, 1, 0);
 
@@ -59,6 +63,8 @@ export class TrafficCars {
   private readonly painted: CulledInstances;
 
   private readonly matrix = new Matrix4();
+  private readonly tilted = new Matrix4();
+  private readonly tilt = new Euler();
   private readonly axle = new Matrix4();
   private readonly part = new Matrix4();
   private readonly position = new Vector3();
@@ -127,11 +133,16 @@ export class TrafficCars {
     );
     items.forEach((item, slot) => {
       const car = cars[item];
-      const { pose, steerAngle, wheelRotation } = car;
+      const { pose, steerAngle, wheelRotation, sway } = car;
       this.position.lerpVectors(pose.lastPosition, pose.position, blend);
       this.rotation.slerpQuaternions(pose.lastRotation, pose.rotation, blend);
       this.matrix.compose(this.position, this.rotation, ONE);
-      for (const body of this.bodies) body.setMatrixAt(slot, this.matrix);
+      this.tilted
+        .makeRotationFromEuler(this.tilt.set(sway.pitch, 0, sway.roll))
+        .setPosition(0, TILT_HEIGHT, 0)
+        .multiply(this.part.makeTranslation(0, -TILT_HEIGHT, 0))
+        .premultiply(this.matrix);
+      for (const body of this.bodies) body.setMatrixAt(slot, this.tilted);
       WHEELS.forEach(([x, z], wheel) => {
         this.rotation.setFromAxisAngle(UP, z > 0 ? steerAngle : 0);
         this.part
