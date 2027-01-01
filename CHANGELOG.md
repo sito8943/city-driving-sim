@@ -5,6 +5,9 @@
 ### Features
 
 - Turn signals that cancel after the turn, and hazard lights: keys Z, X and H, or the D-pad
+- Traffic in the city: cars that keep their lane and obey limits, lights and stop signs
+- People who walk on the sidewalks and use the crossings. Cars let them pass
+- Collisions with other cars, which slide, stop and turn on their hazard lights
 - Pedestrian crossing signs, street name plates, lane arrows and STOP painted on the road
 
 ### Fixes

@@ -44,6 +44,7 @@ Edit `public/car-flags.json` while driving and save: the car changes within a se
 | `reverseOnBrake`                      | The brake reverses an automatic once stopped              |
 | `mirrors`                             | Live mirrors in the driver's seat view                    |
 | `turnSignals`                         | Turn signals and hazard lights                            |
+| `traffic`, `pedestrians`              | Other cars, and people on the sidewalks                   |
 | `signAlert`                           | Advised speed on the dashboard                            |
 
 Wrong names or values are ignored and listed in the browser console.
@@ -52,5 +53,5 @@ Wrong names or values are ignored and listed in the browser console.
 
 1. Car and test track (done)
 2. Small city: blocks, traffic lights, signs (done)
-3. Traffic and pedestrians
+3. Traffic and pedestrians (done)
 4. Road rules, missions, cockpit, sound, weather, steering wheel

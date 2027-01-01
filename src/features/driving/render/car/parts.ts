@@ -60,8 +60,11 @@ export const quads = (faces: readonly Vector3[][]): BufferGeometry => {
   return geometry;
 };
 
-/** Painted shell up to the belt line, with open wheel arches */
-export const lowerBodyGeometry = (): BufferGeometry => {
+/**
+ * Painted shell up to the belt line, with open wheel arches
+ * @param smooth - fine curves, for the car seen up close
+ */
+export const lowerBodyGeometry = (smooth = true): BufferGeometry => {
   const side = new Shape();
   side.moveTo(-1.98, 0.3);
   side.lineTo(-AXLE - ARCH_RADIUS, 0.24);
@@ -79,8 +82,8 @@ export const lowerBodyGeometry = (): BufferGeometry => {
     depth: WIDTH - BEVEL * 2,
     bevelSize: BEVEL * 0.6,
     bevelThickness: BEVEL,
-    bevelSegments: 4,
-    curveSegments: 20,
+    bevelSegments: smooth ? 4 : 2,
+    curveSegments: smooth ? 20 : 5,
   });
   geometry.rotateY(-Math.PI / 2);
   geometry.translate(WIDTH / 2 - BEVEL, 0, 0);

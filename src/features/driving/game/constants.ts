@@ -5,6 +5,9 @@ import type { Telemetry } from "./types";
 /** Seconds between dashboard updates */
 export const TELEMETRY_INTERVAL = 1 / 20;
 
+/** Other cars and people in the city */
+export const TRAFFIC = { cars: 40, people: 80 };
+
 /** Excess allowed before the sign blinks (km/h) */
 export const SPEED_TOLERANCE = 3;
 

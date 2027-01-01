@@ -9,7 +9,9 @@
     "reverseOnBrake": true,
     "signAlert": true,
     "mirrors": true,
-    "turnSignals": true
+    "turnSignals": true,
+    "traffic": true,
+    "pedestrians": true
   },
   "tuning": {
     "steerRate": 1.6,

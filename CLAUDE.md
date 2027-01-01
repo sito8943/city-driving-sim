@@ -13,7 +13,7 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 
 ## Structure (`src/features/driving/`)
 
-- `sim/`: `tire` (combined slip + relaxation), `powertrain` (engine, clutch, gearbox), `vehicle` (suspension, ABS, TC), `place` (what any place offers), `track` and `city` (the two places), `surface` (grip), `DrivingSim` (Rapier world, 120 Hz fixed step)
+- `sim/`: `tire` (combined slip + relaxation), `powertrain` (engine, clutch, gearbox), `vehicle` (suspension, ABS, TC), `place` (what any place offers), `track` and `city` (the two places), `surface` (grip), `traffic` (lanes, footpaths, other cars and people; city only), `DrivingSim` (Rapier world, 120 Hz fixed step)
 - `input/` keyboard and gamepad, `render/` Three.js, `setup/` saved car setup, `flags/` live switches, `game/` frame loop, `components/` + `pages/` UI
 
 ## Conventions

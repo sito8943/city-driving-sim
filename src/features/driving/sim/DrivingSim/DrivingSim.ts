@@ -1,8 +1,14 @@
 import type RAPIER from "@dimforge/rapier3d-compat";
-import { Quaternion, Vector3 } from "three";
 
+import { City } from "@/features/driving/sim/city";
 import type { DrivingPlace } from "@/features/driving/sim/place";
+import {
+  createPose,
+  follow,
+  type TrackedPose,
+} from "@/features/driving/sim/pose";
 import { CONE } from "@/features/driving/sim/track";
+import { Traffic, type TrafficAmount } from "@/features/driving/sim/traffic";
 import { TurnSignals } from "@/features/driving/sim/turnSignals";
 import {
   Vehicle,
@@ -11,30 +17,6 @@ import {
 } from "@/features/driving/sim/vehicle";
 
 import { MAX_FRAME, STEP } from "./constants";
-import type { TrackedPose } from "./types";
-
-const createPose = (): TrackedPose => ({
-  position: new Vector3(),
-  rotation: new Quaternion(),
-  lastPosition: new Vector3(),
-  lastRotation: new Quaternion(),
-  settled: false,
-});
-
-/** Remembers the last pose and reads the new one */
-const follow = (pose: TrackedPose, body: RAPIER.RigidBody) => {
-  const asleep = body.isSleeping();
-  if (asleep && pose.settled) return;
-  pose.lastPosition.copy(pose.position);
-  pose.lastRotation.copy(pose.rotation);
-  pose.position.copy(body.translation());
-  pose.rotation.copy(body.rotation());
-  if (asleep) {
-    pose.lastPosition.copy(pose.position);
-    pose.lastRotation.copy(pose.rotation);
-  }
-  pose.settled = asleep;
-};
 
 /** Place, cones and car in one physics world. No drawing, so tests can run it */
 export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
@@ -43,6 +25,8 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
   readonly signals = new TurnSignals();
   readonly carPose = createPose();
   readonly conePoses: TrackedPose[];
+  /** Only in the city, and only when asked for */
+  readonly traffic: Traffic | undefined;
   /** Progress between the last two physics steps, 0 to 1 */
   blend = 0;
 
@@ -54,8 +38,14 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
    * @param rapier - initialized Rapier module (`await RAPIER.init()` first)
    * @param setup - car setup
    * @param place - where to drive
+   * @param amount - other cars
    */
-  constructor(rapier: typeof RAPIER, setup: CarSetup, place: P) {
+  constructor(
+    rapier: typeof RAPIER,
+    setup: CarSetup,
+    place: P,
+    amount?: TrafficAmount,
+  ) {
     this.place = place;
     this.world = new rapier.World({ x: 0, y: -9.81, z: 0 });
     this.world.timestep = STEP;
@@ -69,6 +59,10 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
       this.place.spawn,
     );
     this.vehicle.applySetup(setup);
+    this.traffic =
+      amount && place instanceof City
+        ? new Traffic(rapier, this.world, place, this.vehicle.body, amount)
+        : undefined;
     // Ray casts only see colliders after one world step
     this.world.step();
     this.reset();
@@ -78,6 +72,7 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
   reset(): void {
     this.vehicle.reset(this.place.spawn);
     this.signals.off();
+    this.traffic?.makeRoom(this.place.spawn.position);
     this.coneBodies.forEach((body, index) => {
       body.setTranslation(this.place.cones[index], true);
       body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
@@ -113,7 +108,9 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
   step(input: DriverInput): void {
     this.place.advance(STEP);
     this.vehicle.step(STEP, input);
+    this.traffic?.drive(STEP);
     this.world.step();
+    this.traffic?.settle();
     const { body, forwardSpeed, steerAngle } = this.vehicle;
     this.signals.advance(STEP, {
       yawRate: body.angvel().y,

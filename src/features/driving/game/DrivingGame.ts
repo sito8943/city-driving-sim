@@ -21,6 +21,7 @@ import {
   IDLE_TELEMETRY,
   SPEED_TOLERANCE,
   TELEMETRY_INTERVAL,
+  TRAFFIC,
 } from "./constants";
 import type { GameHandlers, GameOptions, Telemetry } from "./types";
 
@@ -57,7 +58,7 @@ export class DrivingGame {
 
   private constructor({ canvas, setup, place, ...handlers }: GameOptions) {
     this.handlers = handlers;
-    this.sim = new DrivingSim(RAPIER, setup, createPlace(place));
+    this.sim = new DrivingSim(RAPIER, setup, createPlace(place), TRAFFIC);
     this.renderer = new SceneRenderer(canvas, this.sim);
     this.input = new InputManager(this.onCommand, (key, down) =>
       this.recorder?.add("key", { key, down }),
@@ -102,6 +103,11 @@ export class DrivingGame {
     this.flags = flags;
     this.sim.vehicle.features = flags.features;
     this.sim.vehicle.tuning = flags.tuning;
+    const { traffic } = this.sim;
+    if (traffic) {
+      traffic.carsEnabled = flags.features.traffic;
+      traffic.peopleEnabled = flags.features.pedestrians;
+    }
     if (!flags.features.turnSignals) this.sim.signals.off();
     this.recorder?.add("flags", flags);
   }

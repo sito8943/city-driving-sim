@@ -1,6 +1,13 @@
 import { BLINK_TIME, STRAIGHT, TURN_MIN } from "./constants";
 import { TurnSignal, type LitSides, type TurnMotion } from "./types";
 
+/**
+ * @param seconds - any clock
+ * @returns whether blinking lamps are bright at that moment
+ */
+export const isBright = (seconds: number): boolean =>
+  Math.floor(seconds / BLINK_TIME) % 2 === 0;
+
 type Lever = Exclude<TurnSignal, "hazard">;
 
 /**
@@ -21,7 +28,7 @@ export class TurnSignals {
 
   get lit(): LitSides {
     const { active } = this;
-    const bright = Math.floor(this.clock / BLINK_TIME) % 2 === 0;
+    const bright = isBright(this.clock);
     const both = active === TurnSignal.Hazard;
     return {
       left: bright && (both || active === TurnSignal.Left),

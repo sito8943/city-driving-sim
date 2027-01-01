@@ -50,6 +50,7 @@ export class CarModel {
   /** Everything a driver sits inside of: hidden in the cockpit view */
   private readonly shell = new Group();
   private readonly wheels: Array<{ steer: Group; roll: Group }>;
+  private readonly paint = createPaint();
   private readonly brakeLight = new MeshStandardMaterial({
     color: 0x8d0f14,
     emissive: 0xff1a1a,
@@ -66,9 +67,13 @@ export class CarModel {
     right: createSignalLamp(),
   };
 
-  constructor(wheels: readonly WheelState[]) {
+  /**
+   * @param wheels - wheel states, one drawn wheel for each
+   * @param smooth - fine curves, for the car seen up close
+   */
+  constructor(wheels: readonly WheelState[], smooth = true) {
     this.shell.position.set(0, -MASS_HEIGHT, BODY_SHIFT);
-    this.buildShell(this.shell);
+    this.buildShell(this.shell, smooth);
     this.root.add(this.shell);
     this.wheels = wheels.map(({ left }) => {
       const steer = new Group();
@@ -77,6 +82,12 @@ export class CarModel {
       this.root.add(steer);
       return { steer, roll };
     });
+  }
+
+  /** Materials that other cars show in their own way */
+  get parts() {
+    const { paint, brakeLight, reverseLight, signalLights } = this;
+    return { paint, brakeLight, reverseLight, signalLights };
   }
 
   set shellVisible(visible: boolean) {
@@ -115,8 +126,8 @@ export class CarModel {
       this.signalLights[side].emissiveIntensity = signals[side] ? 3 : 0;
   }
 
-  private buildShell(shell: Group): void {
-    const paint = createPaint();
+  private buildShell(shell: Group, smooth: boolean): void {
+    const { paint } = this;
     const glass = new MeshPhysicalMaterial({
       color: 0x0c1116,
       metalness: 0.2,
@@ -143,7 +154,7 @@ export class CarModel {
       return mesh;
     };
 
-    shell.add(new Mesh(lowerBodyGeometry(), paint));
+    shell.add(new Mesh(lowerBodyGeometry(smooth), paint));
     shell.add(new Mesh(cabinGeometry(), glass));
     this.buildRoof(shell, paint, trim);
 

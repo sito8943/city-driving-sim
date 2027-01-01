@@ -148,6 +148,7 @@ export const createApproaches = (): Approach[] =>
         return [
           {
             axis,
+            junction: { column: i, row: j },
             heading,
             street,
             control: controlOf(

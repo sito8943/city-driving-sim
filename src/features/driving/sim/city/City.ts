@@ -34,7 +34,7 @@ import {
   roundedOutline,
   shrink,
 } from "./layout";
-import { lightAt } from "./signals";
+import { lightAt, redTimeLeft } from "./signals";
 import { Control, type Approach, type Area, type LightColor } from "./types";
 
 const inside = ({ minX, maxX, minZ, maxZ }: Area, x: number, z: number) =>
@@ -173,6 +173,14 @@ export class City implements DrivingPlace {
     return control === Control.Signal
       ? lightAt(axis, this.seconds + offset)
       : undefined;
+  }
+
+  /**
+   * @param approach - way into a junction with traffic lights
+   * @returns seconds its drivers still have to wait, or 0 unless it is red
+   */
+  redTimeFor({ axis, offset }: Approach): number {
+    return redTimeLeft(axis, this.seconds + offset);
   }
 
   private outerSidewalks(): Solid[] {

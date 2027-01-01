@@ -16,6 +16,10 @@ export type CarFeatures = VehicleFeatures &
     mirrors: boolean;
     /** Turn signals and hazard lights */
     turnSignals: boolean;
+    /** Other cars in the city */
+    traffic: boolean;
+    /** People on the sidewalks */
+    pedestrians: boolean;
   };
 
 /** What `public/car-flags.json` controls while the simulator runs */

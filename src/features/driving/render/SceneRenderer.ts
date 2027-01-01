@@ -31,6 +31,7 @@ import { createCity } from "./city";
 import { Cockpit, type DashboardReadings } from "./cockpit";
 import { createCone, createEnvironment } from "./scene";
 import { SkidMarks } from "./skidMarks";
+import { TrafficView } from "./traffic";
 
 const SUN = new Vector3().setFromSphericalCoords(
   1,
@@ -67,6 +68,7 @@ export class SceneRenderer {
   private readonly cockpit = new Cockpit();
   private readonly cones: Group[];
   private readonly scenery: ReturnType<typeof createScenery>;
+  private readonly traffic: TrafficView | undefined;
   private readonly skidMarks = new SkidMarks();
   private readonly sky: WebGLRenderTarget;
 
@@ -93,6 +95,8 @@ export class SceneRenderer {
     this.car.root.add(this.cockpit.root);
     this.cones = sim.conePoses.map(createCone);
     this.scenery = createScenery(sim.place);
+    this.traffic = sim.traffic && new TrafficView(sim.traffic);
+    if (this.traffic) this.scene.add(this.traffic.root);
     this.scene.add(
       this.scenery.root,
       this.car.root,
@@ -123,6 +127,7 @@ export class SceneRenderer {
   ): void {
     const { vehicle, place, blend } = sim;
     this.scenery.update?.();
+    this.traffic?.update(sim, elapsed);
     this.car.update(sim.carPose, blend, vehicle.wheels, {
       braking,
       reversing: vehicle.powertrain.gear < 0,

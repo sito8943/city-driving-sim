@@ -30,6 +30,8 @@ export type Control = (typeof Control)[keyof typeof Control];
 /** One way into a junction. Everything stands on the driver's right */
 export type Approach = {
   axis: Axis;
+  /** Index of the column and the row that meet here */
+  junction: { column: number; row: number };
   /** Direction of travel, unit vector */
   heading: { x: number; z: number };
   street: Street;
