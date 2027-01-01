@@ -6,7 +6,7 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 ## Hard rules
 
 - `src/features/driving/sim/` is pure simulation: no React, no DOM, no drawing. It must run headless in Vitest.
-- `render/` reads the simulation and never changes it. React only reads telemetry (20 Hz), never per-frame state.
+- `render/` and `audio/` read the simulation and never change it. React only reads telemetry (20 Hz), never per-frame state.
 - Car axes: forward +Z, left +X, up +Y, body origin = center of mass. Positive steering and lateral force = left. SI units everywhere.
 - After any physics change run `pnpm test`: it checks 0-100, braking distance, cornering g and hill hold against real-car ranges. Do not widen a range to make a test pass.
 - Search `sim/`, `shared/` and `@sito/*` before writing a new helper.
@@ -14,7 +14,7 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 ## Structure (`src/features/driving/`)
 
 - `sim/`: `tire` (combined slip + relaxation), `powertrain` (engine, clutch, gearbox), `vehicle` (suspension, ABS, TC), `place` (what any place offers), `track` and `city` (the two places), `surface` (grip), `traffic` (lanes, footpaths, other cars and people; city only), `DrivingSim` (Rapier world, 120 Hz fixed step)
-- `input/` keyboard and gamepad, `render/` Three.js, `setup/` saved car setup, `flags/` live switches, `config/` live numbers, `game/` frame loop, `components/` + `pages/` UI
+- `input/` keyboard and gamepad, `render/` Three.js, `setup/` saved car setup, `audio/` sound, `flags/` live switches, `config/` live numbers, `game/` frame loop, `components/` + `pages/` UI
 
 ## Conventions
 
@@ -43,6 +43,12 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 - Anything repeated uses `render/visibility`: `StaticInstances` for what never moves, `CulledInstances` + `sortVisible` for what does. Copies change place every frame, so matrix and color are written together.
 - A new camera (mirror, map) has to be in the list given to `Visibility.update`, or things disappear from it.
 - Pixels cost more than triangles here. Solid things in front are drawn first, ground and sky last (`renderOrder`).
+
+## Sound
+
+- `audio/synth/` makes every recording (pure, tested), `levels.ts` decides volume and pitch (pure, tested), the rest is Web Audio. No audio files.
+- `audio/` reads the simulation and never changes it, like `render/`.
+- Recordings all have the same strength (`LOOP_LEVEL`): set volumes where they are played.
 
 ## Drive log
 

@@ -3,10 +3,13 @@ import {
   faPause,
   faRotateLeft,
   faSliders,
+  faVolumeHigh,
+  faVolumeXmark,
+  type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Button, IconButton, Spinner } from "@sito/ui";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Hud } from "@/features/driving/components/Hud";
@@ -23,12 +26,22 @@ import {
 import {
   loadPlace,
   loadSetup,
+  loadSound,
   savePlace,
   saveSetup,
+  saveSound,
 } from "@/features/driving/setup";
 import type { CarSetup, PlaceId } from "@/features/driving/sim";
 
 import "./styles.css";
+
+type Action = {
+  key: "tuning" | "sound" | "camera" | "reset" | "pause";
+  icon: IconDefinition;
+  onClick: () => void;
+  /** Only for what stays on or off */
+  pressed?: boolean;
+};
 
 /** The simulator: 3D view, dashboard, tuning and pause */
 function DrivePage() {
@@ -42,9 +55,12 @@ function DrivePage() {
   const [paused, setPaused] = useState(true);
   const [hasDriven, setHasDriven] = useState(false);
   const [tuning, setTuning] = useState(false);
+  const [sound, setSound] = useState(loadSound);
 
   const pause = useCallback(() => setPaused(true), []);
   const toggleTuning = useCallback(() => setTuning((open) => !open), []);
+  const toggleSound = useCallback(() => setSound((on) => !on), []);
+  useEffect(() => saveSound(sound), [sound]);
   const { game, status } = useDrivingGame({
     canvasRef,
     place,
@@ -52,8 +68,10 @@ function DrivePage() {
     flags,
     config,
     paused,
+    sound,
     onPause: pause,
     onToggleTuning: toggleTuning,
+    onToggleSound: toggleSound,
   });
 
   const changeSetup = (next: CarSetup) => {
@@ -66,12 +84,18 @@ function DrivePage() {
     savePlace(next);
   };
 
-  const actions = [
+  const actions: Action[] = [
     { key: "tuning", icon: faSliders, onClick: toggleTuning },
+    {
+      key: "sound",
+      icon: sound ? faVolumeHigh : faVolumeXmark,
+      onClick: toggleSound,
+      pressed: sound,
+    },
     { key: "camera", icon: faCamera, onClick: () => game?.nextCamera() },
     { key: "reset", icon: faRotateLeft, onClick: () => game?.reset() },
     { key: "pause", icon: faPause, onClick: pause },
-  ] as const;
+  ];
 
   return (
     <main className="drive">
@@ -109,11 +133,12 @@ function DrivePage() {
             className="drive-actions"
             aria-label={t("_accessibility:actions")}
           >
-            {actions.map(({ key, icon, onClick }) => (
+            {actions.map(({ key, icon, onClick, pressed }) => (
               <IconButton
                 key={key}
                 icon={<FontAwesomeIcon icon={icon} />}
                 aria-label={t(`_pages:controls.${key}`)}
+                aria-pressed={pressed}
                 onClick={(event) => {
                   // Focus would make the handbrake key press this button again
                   event.currentTarget.blur();

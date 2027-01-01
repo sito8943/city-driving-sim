@@ -19,6 +19,7 @@ export const KEYS: Partial<Record<string, KeyBinding>> = {
   KeyZ: { command: DriverCommand.SignalLeft },
   KeyX: { command: DriverCommand.SignalRight },
   KeyH: { command: DriverCommand.Hazard },
+  KeyM: { command: DriverCommand.Sound },
   Escape: { command: DriverCommand.Pause },
 };
 
@@ -50,6 +51,7 @@ export const CONTROL_HINTS = [
   ["signals", "Z / X"],
   ["hazard", "H"],
   ["camera", "C"],
+  ["sound", "M"],
   ["tuning", "T"],
   ["reset", "R"],
   ["pause", "Esc"],

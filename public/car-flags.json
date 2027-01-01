@@ -11,7 +11,8 @@
     "mirrors": true,
     "turnSignals": true,
     "traffic": true,
-    "pedestrians": true
+    "pedestrians": true,
+    "sound": true
   },
   "tuning": {
     "steerRate": 1.6,

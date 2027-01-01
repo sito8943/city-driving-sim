@@ -20,6 +20,8 @@ export type CarFeatures = VehicleFeatures &
     traffic: boolean;
     /** People on the sidewalks */
     pedestrians: boolean;
+    /** Everything that is heard */
+    sound: boolean;
   };
 
 /** What `public/car-flags.json` controls while the simulator runs */

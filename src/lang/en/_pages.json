@@ -32,6 +32,7 @@
     "signals": "Turn signal left / right",
     "hazard": "Hazard lights",
     "camera": "Change camera",
+    "sound": "Sound on / off",
     "tuning": "Car setup",
     "reset": "Back to start",
     "pause": "Pause"

@@ -20,13 +20,15 @@ type Options = {
   flags: CarFlags;
   config: Readonly<GameConfig>;
   paused: boolean;
+  sound: boolean;
   onPause: () => void;
   onToggleTuning: () => void;
+  onToggleSound: () => void;
 };
 
 /**
- * Starts the game on a canvas and keeps setup, flags, config and pause in sync
- * @param options - canvas, place, setup, flags, config, pause state and command handlers
+ * Starts the game on a canvas and keeps setup, flags, config, sound and pause in sync
+ * @param options - canvas, place, setup, flags, config, sound, pause state and command handlers
  * @returns the running game, or null while loading or after a failure
  */
 export const useDrivingGame = ({
@@ -36,16 +38,24 @@ export const useDrivingGame = ({
   flags,
   config,
   paused,
+  sound,
   onPause,
   onToggleTuning,
+  onToggleSound,
 }: Options): { game: DrivingGame | null; status: GameStatus } => {
   const [game, setGame] = useState<DrivingGame | null>(null);
   const [status, setStatus] = useState<GameStatus>(GameStatus.Loading);
-  const latest = useRef({ setup, config, onPause, onToggleTuning });
+  const latest = useRef({
+    setup,
+    config,
+    onPause,
+    onToggleTuning,
+    onToggleSound,
+  });
 
   useEffect(() => {
-    latest.current = { setup, config, onPause, onToggleTuning };
-  }, [setup, config, onPause, onToggleTuning]);
+    latest.current = { setup, config, onPause, onToggleTuning, onToggleSound };
+  }, [setup, config, onPause, onToggleTuning, onToggleSound]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -59,6 +69,7 @@ export const useDrivingGame = ({
       config: latest.current.config,
       onPause: () => latest.current.onPause(),
       onToggleTuning: () => latest.current.onToggleTuning(),
+      onToggleSound: () => latest.current.onToggleSound(),
     })
       .then((started) => {
         if (cancelled) {
@@ -86,6 +97,7 @@ export const useDrivingGame = ({
   useEffect(() => game?.configure(config), [game, config]);
   useEffect(() => game?.applyFlags(flags), [game, flags]);
   useEffect(() => game?.setPaused(paused), [game, paused]);
+  useEffect(() => game?.setSound(sound), [game, sound]);
 
   return { game, status };
 };

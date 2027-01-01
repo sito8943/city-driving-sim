@@ -47,6 +47,7 @@ export type Telemetry = {
 export type GameHandlers = {
   onPause: () => void;
   onToggleTuning: () => void;
+  onToggleSound: () => void;
 };
 
 export type GameOptions = GameHandlers & {

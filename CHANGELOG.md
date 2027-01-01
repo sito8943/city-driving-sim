@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 - Unreleased
+
+### Features
+
+- Sound, made by code without audio files: engine, tires that roll and squeal, wind, turn signals and hits
+- Other cars are heard where they are, and change pitch as they pass
+- From the driver's seat the car keeps part of the noise out
+- Key M and a button to turn the sound off. The choice is remembered
+- `game-config.json`: section `sound`, with the volume of each thing
+
 ## 0.3.0 - 2027-01-01
 
 ### Features

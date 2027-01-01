@@ -31,6 +31,7 @@ export const parseConfig = (
     camera: read("camera"),
     controls: read("controls"),
     dashboard: read("dashboard"),
+    sound: read("sound"),
     car: read("car"),
     surfaces: read("surfaces"),
     turnSignals: read("turnSignals"),

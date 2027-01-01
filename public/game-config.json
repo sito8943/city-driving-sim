@@ -39,6 +39,22 @@
     "refreshRate": 20,
     "speedTolerance": 3
   },
+  "sound": {
+    "volume": 0.8,
+    "engine": 1,
+    "tires": 1,
+    "road": 1,
+    "wind": 1,
+    "signals": 1,
+    "impacts": 1,
+    "traffic": 1,
+    "trafficVoices": 6,
+    "trafficDistance": 70,
+    "squealStart": 0.95,
+    "squealFull": 3,
+    "cabinTone": 900,
+    "cabinVolume": 0.7
+  },
   "car": {
     "mass": 1300,
     "springFront": 31000,

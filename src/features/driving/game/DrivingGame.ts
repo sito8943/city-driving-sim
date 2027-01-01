@@ -1,6 +1,7 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import { Vector3 } from "three";
 
+import { GameAudio } from "@/features/driving/audio";
 import type { GameConfig } from "@/features/driving/config";
 import { STOCK_FLAGS, type CarFlags } from "@/features/driving/flags";
 import {
@@ -26,6 +27,7 @@ export class DrivingGame {
   private readonly sim: DrivingSim;
   private readonly renderer: SceneRenderer;
   private readonly input: InputManager;
+  private readonly audio = new GameAudio();
   private readonly reverseAssist = new ReverseAssist();
   private readonly handlers: GameHandlers;
   /** Development only: there is no server to keep the log otherwise */
@@ -45,6 +47,7 @@ export class DrivingGame {
   /** Something changed: draw the next frame even if the game is paused */
   private outdated = true;
   private paused = false;
+  private soundOn = false;
 
   /**
    * Loads the physics engine and starts the game
@@ -85,6 +88,7 @@ export class DrivingGame {
     cancelAnimationFrame(this.frame);
     this.resizeObserver.disconnect();
     this.input.dispose();
+    this.audio.dispose();
     this.recorder?.dispose();
     this.renderer.dispose();
     this.sim.dispose();
@@ -102,6 +106,13 @@ export class DrivingGame {
     this.paused = paused;
     this.input.enabled = !paused;
     if (paused) this.input.release();
+    this.followSound();
+  }
+
+  /** @param on - what the player chose */
+  setSound(on: boolean): void {
+    this.soundOn = on;
+    this.followSound();
   }
 
   applySetup(setup: CarSetup): void {
@@ -130,12 +141,14 @@ export class DrivingGame {
       traffic.peopleEnabled = flags.features.pedestrians;
     }
     if (!flags.features.turnSignals) this.sim.signals.off();
+    this.followSound();
     this.recorder?.add("flags", flags);
   }
 
   reset(): void {
     this.sim.reset();
     this.renderer.reset();
+    this.audio.reset();
     this.outdated = true;
   }
 
@@ -170,11 +183,20 @@ export class DrivingGame {
       case DriverCommand.Hazard:
         this.signal(TurnSignal.Hazard);
         break;
+      case DriverCommand.Sound:
+        this.handlers.onToggleSound();
+        break;
       case DriverCommand.Pause:
         this.handlers.onPause();
         break;
     }
   };
+
+  private followSound(): void {
+    this.audio.setPlaying(
+      !this.paused && this.soundOn && this.flags.features.sound,
+    );
+  }
 
   private shift(direction: 1 | -1): void {
     const { powertrain, setup, forwardSpeed } = this.sim.vehicle;
@@ -198,6 +220,18 @@ export class DrivingGame {
       : pressed;
     if (!this.paused) this.sim.advance(elapsed, input);
     this.draw(input, elapsed);
+    const { camera, inside } = this.renderer.chaseCamera;
+    this.audio.update(
+      {
+        sim: this.sim,
+        throttle: input.throttle,
+        limiterRpm: this.config.car.limiterRpm,
+        options: this.config.sound,
+        elapsed,
+      },
+      camera,
+      inside,
+    );
 
     this.sinceTelemetry += elapsed;
     if (this.paused) return;

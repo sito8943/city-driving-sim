@@ -32,6 +32,7 @@
     "signals": "Intermitente izquierdo / derecho",
     "hazard": "Luces de emergencia",
     "camera": "Cambiar cámara",
+    "sound": "Activar / quitar sonido",
     "tuning": "Ajustes del coche",
     "reset": "Volver a la salida",
     "pause": "Pausa"
