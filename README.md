@@ -43,6 +43,7 @@ Edit `public/car-flags.json` while driving and save: the car changes within a se
 | `creep`                               | An automatic rolls slowly without pedals                  |
 | `reverseOnBrake`                      | The brake reverses an automatic once stopped              |
 | `mirrors`                             | Live mirrors in the driver's seat view                    |
+| `turnSignals`                         | Turn signals and hazard lights                            |
 | `signAlert`                           | Advised speed on the dashboard                            |
 
 Wrong names or values are ignored and listed in the browser console.

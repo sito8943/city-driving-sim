@@ -29,6 +29,8 @@
     "steer": "Steer",
     "handbrake": "Handbrake",
     "shift": "Gear down / up",
+    "signals": "Turn signal left / right",
+    "hazard": "Hazard lights",
     "camera": "Change camera",
     "tuning": "Car setup",
     "reset": "Back to start",

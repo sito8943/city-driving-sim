@@ -32,6 +32,8 @@ const SPEED = { x: 1030, max: 220, step: 20, unit: "km/h" };
 const INK = "#eef2f6";
 const MUTED = "#8b95a1";
 const AMBER = "#ffae2b";
+const GREEN = "#2fd46f";
+const UNLIT = "#2a3038";
 const BLINK = 350;
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
@@ -84,6 +86,7 @@ export class InstrumentPanel {
       readings.tractionControl,
       readings.stability,
       readings.handbrake,
+      readings.arrows,
       readings.notice?.kmh,
       readings.notice?.kind,
       lit,
@@ -193,6 +196,8 @@ export class InstrumentPanel {
       330,
     );
 
+    this.drawArrow(-1, readings.arrows.left);
+    this.drawArrow(1, readings.arrows.right);
     if (notice && lit) this.drawNotice(notice, readings.tooFast);
 
     const lights: Array<[string, boolean]> = [
@@ -203,9 +208,25 @@ export class InstrumentPanel {
     ];
     context.font = "bold 32px Arial, sans-serif";
     lights.forEach(([label, on], index) => {
-      context.fillStyle = on ? AMBER : "#2a3038";
+      context.fillStyle = on ? AMBER : UNLIT;
       context.fillText(label, middle + (index - 1.5) * 84, 438);
     });
+  }
+
+  /** @param side - where it points: -1 left, 1 right */
+  private drawArrow(side: 1 | -1, on: boolean): void {
+    const { context } = this;
+    const at = (x: number) => WIDTH / 2 + side * x;
+    context.fillStyle = on ? GREEN : UNLIT;
+    context.beginPath();
+    context.moveTo(at(186), 196);
+    context.lineTo(at(148), 160);
+    context.lineTo(at(148), 182);
+    context.lineTo(at(118), 182);
+    context.lineTo(at(118), 210);
+    context.lineTo(at(148), 210);
+    context.lineTo(at(148), 232);
+    context.fill();
   }
 
   /** Blue square for an advised speed, red ring for a limit */

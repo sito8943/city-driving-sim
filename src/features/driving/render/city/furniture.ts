@@ -26,7 +26,16 @@ import {
   type Post,
 } from "@/features/driving/sim";
 
-import { limitTexture, stopTexture } from "./textures";
+import {
+  arrowTexture,
+  crossingTexture,
+  limitTexture,
+  PLATE_SHAPE,
+  plateTexture,
+  stopPaintTexture,
+  stopTexture,
+  type LaneArrow,
+} from "./textures";
 
 const UP = new Vector3(0, 1, 0);
 
@@ -85,9 +94,20 @@ const createPlates = (
   texture: Texture,
   size: number,
   height: number,
+  square = false,
 ): Group => {
   const group = new Group();
-  const back = new CylinderGeometry(size / 2 - 0.01, size / 2 - 0.01, 0.02, 24)
+  // A cylinder of four sides, turned, is a square
+  const radius = (size / 2 - 0.01) * (square ? Math.SQRT2 : 1);
+  const back = new CylinderGeometry(
+    radius,
+    radius,
+    0.02,
+    square ? 4 : 24,
+    1,
+    false,
+    square ? Math.PI / 4 : 0,
+  )
     .rotateX(Math.PI / 2)
     .translate(0, height, 0.06);
   group.add(
@@ -107,7 +127,11 @@ const createPlates = (
   return group;
 };
 
-export const createSigns = ({ approaches, limitSigns }: City): Group => {
+export const createSigns = ({
+  approaches,
+  limitSigns,
+  crossingSigns,
+}: City): Group => {
   const group = new Group();
   const stops = approaches
     .filter(({ control }) => control === Control.Stop)
@@ -116,6 +140,7 @@ export const createSigns = ({ approaches, limitSigns }: City): Group => {
       yaw: Math.atan2(-heading.x, -heading.z),
     }));
   group.add(createPlates(stops, stopTexture(), 0.95, 2.35));
+  group.add(createPlates(crossingSigns, crossingTexture(), 0.7, 2.3, true));
   for (const kmh of new Set(limitSigns.map((sign) => sign.kmh)))
     group.add(
       createPlates(
@@ -125,6 +150,98 @@ export const createSigns = ({ approaches, limitSigns }: City): Group => {
         2.4,
       ),
     );
+  return group;
+};
+
+/** Street names on the corners of the houses */
+export const createNamePlates = ({ namePlates }: City): Group => {
+  const group = new Group();
+  const width = 1.5;
+  const geometry = new PlaneGeometry(width, width / PLATE_SHAPE).translate(
+    0,
+    3.45,
+    0.03,
+  );
+  for (const name of new Set(namePlates.map((plate) => plate.name)))
+    group.add(
+      repeat(
+        geometry,
+        new MeshStandardMaterial({ map: plateTexture(name), roughness: 0.4 }),
+        namePlates.filter((plate) => plate.name === name),
+        false,
+      ),
+    );
+  return group;
+};
+
+/**
+ * Place in a lane before a junction
+ * @param approach - way into the junction
+ * @param right - from the middle of the street (m)
+ * @param back - from the stop line (m)
+ */
+const inLane = (
+  { stop, heading }: City["approaches"][number],
+  right: number,
+  back: number,
+): Post => ({
+  x: stop.x - heading.x * back - heading.z * right,
+  z: stop.z - heading.z * back + heading.x * right,
+  yaw: Math.atan2(-heading.x, -heading.z),
+});
+
+/** Words and arrows painted on the lanes before a junction */
+export const createRoadMarks = ({ approaches }: City): Group => {
+  const group = new Group();
+  const add = (
+    texture: Texture,
+    width: number,
+    length: number,
+    places: readonly Post[],
+  ) =>
+    group.add(
+      repeat(
+        new PlaneGeometry(width, length)
+          .rotateX(-Math.PI / 2)
+          .translate(0, 0.014, 0),
+        new MeshStandardMaterial({
+          map: texture,
+          alphaTest: 0.5,
+          roughness: 0.75,
+        }),
+        places,
+        false,
+      ),
+    );
+  add(
+    stopPaintTexture(),
+    2.2,
+    2.6,
+    approaches
+      .filter(({ control }) => control === Control.Stop)
+      .map((approach) => inLane(approach, approach.street.half / 2, 2.6)),
+  );
+
+  const arrows = new Map<string, { arrow: LaneArrow; places: Post[] }>();
+  for (const approach of approaches) {
+    const { exits, street } = approach;
+    if (street.lanes < 2) continue;
+    // The left lane turns left, the right one turns right
+    for (const [share, arrow] of [
+      [0.25, { ...exits, right: false }],
+      [0.75, { ...exits, left: false }],
+    ] as const) {
+      const key = JSON.stringify(arrow);
+      const lane = arrows.get(key) ?? { arrow, places: [] as Post[] };
+      lane.places.push(
+        inLane(approach, street.half * share, 7),
+        inLane(approach, street.half * share, 25),
+      );
+      arrows.set(key, lane);
+    }
+  }
+  for (const { arrow, places } of arrows.values())
+    add(arrowTexture(arrow), 1.5, 4, places);
   return group;
 };
 

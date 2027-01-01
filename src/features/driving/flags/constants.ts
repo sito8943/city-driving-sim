@@ -16,6 +16,7 @@ export const STOCK_FLAGS: CarFlags = {
     reverseOnBrake: true,
     signAlert: true,
     mirrors: true,
+    turnSignals: true,
   },
   tuning: STOCK_TUNING,
   setup: {},

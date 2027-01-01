@@ -19,6 +19,8 @@ export type { DrivingPlace, SpeedNotice } from "./place";
 export { seededRandom } from "./random";
 export { SurfaceKind } from "./surface";
 export * from "./city";
+export { TurnSignal } from "./turnSignals";
+export type { LitSides } from "./turnSignals";
 export { GearboxMode, IDLE_RPM, LIMITER_RPM } from "./powertrain";
 export {
   clamp,

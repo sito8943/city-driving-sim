@@ -14,5 +14,11 @@
   "speedSign": {
     "advised": "Velocidad aconsejada: {{speed}} km/h",
     "limit": "Límite de velocidad: {{speed}} km/h"
+  },
+  "signal": {
+    "off": "Intermitentes apagados",
+    "left": "Intermitente izquierdo encendido",
+    "right": "Intermitente derecho encendido",
+    "hazard": "Luces de emergencia encendidas"
   }
 }

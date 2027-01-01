@@ -1,6 +1,7 @@
 import type { Street } from "./types";
 
-const street = (at: number): Street => ({
+const street = (at: number, name: string): Street => ({
+  name,
   at,
   half: 4,
   lanes: 1,
@@ -8,7 +9,8 @@ const street = (at: number): Street => ({
   limitKmh: 30,
 });
 
-const avenue = (at: number): Street => ({
+const avenue = (at: number, name: string): Street => ({
+  name,
   at,
   half: 7.25,
   lanes: 2,
@@ -17,20 +19,20 @@ const avenue = (at: number): Street => ({
 
 /** Streets along Z, by x. Uneven blocks look less like a chessboard */
 export const COLUMNS: readonly Street[] = [
-  street(-172),
-  street(-92),
-  avenue(0),
-  street(78),
-  street(164),
+  street(-172, "Calle del Olmo"),
+  street(-92, "Calle de la Luna"),
+  avenue(0, "Avenida del Puerto"),
+  street(78, "Calle del Molino"),
+  street(164, "Calle de los Pinos"),
 ];
 
 /** Streets along X, by z */
 export const ROWS: readonly Street[] = [
-  street(-165),
-  street(-88),
-  avenue(0),
-  street(92),
-  street(170),
+  street(-165, "Calle del Río"),
+  street(-88, "Calle Mayor"),
+  avenue(0, "Avenida de la Estación"),
+  street(92, "Calle del Sol"),
+  street(170, "Calle Nueva"),
 ];
 
 /** Blocks without buildings: [column, row] */

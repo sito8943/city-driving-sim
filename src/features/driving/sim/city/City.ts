@@ -27,7 +27,9 @@ import {
   createBlocks,
   createBuildings,
   createLamps,
+  createCrossingSigns,
   createLimitSigns,
+  createNamePlates,
   createParkTrees,
   roundedOutline,
   shrink,
@@ -85,6 +87,8 @@ export class City implements DrivingPlace {
   readonly buildings = createBuildings(this.blocks);
   readonly approaches = createApproaches();
   readonly limitSigns = createLimitSigns(this.approaches);
+  readonly crossingSigns = createCrossingSigns(this.approaches);
+  readonly namePlates = createNamePlates(this.blocks);
   readonly lamps = createLamps();
   readonly trees = createParkTrees(this.blocks);
   readonly solids: readonly Solid[];
@@ -108,6 +112,9 @@ export class City implements DrivingPlace {
       ...this.approaches
         .filter(({ control }) => control)
         .map((approach) => post(approach.post.x, approach.post.z, 0.16, 3)),
+      ...[...this.limitSigns, ...this.crossingSigns].map(({ x, z }) =>
+        post(x, z, 0.1, 2.8),
+      ),
       ...this.trees.map(([x, z, size]) => post(x, z, 0.35 * size, 3)),
     ];
     this.hulls = this.blocks.map(

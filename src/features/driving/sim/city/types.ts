@@ -3,6 +3,7 @@ export type Axis = "x" | "z";
 
 /** Straight street across the whole city */
 export type Street = {
+  name: string;
   /** Place on the other axis (m) */
   at: number;
   /** Half the width, kerb to kerb (m) */
@@ -33,6 +34,8 @@ export type Approach = {
   heading: { x: number; z: number };
   street: Street;
   control: Control | undefined;
+  /** Streets a driver can leave by */
+  exits: { left: boolean; ahead: boolean; right: boolean };
   /** Middle of the street where the junction's stop line goes */
   stop: { x: number; z: number };
   /** Pole of the traffic light or stop sign */
@@ -45,6 +48,9 @@ export type Approach = {
 export type LimitSign = { x: number; z: number; yaw: number; kmh: number };
 
 export type Post = { x: number; z: number; yaw: number };
+
+/** Street name on a house wall */
+export type NamePlate = Post & { name: string };
 
 export const LightColor = {
   Green: "green",

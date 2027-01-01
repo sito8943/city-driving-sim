@@ -123,13 +123,11 @@ export class SceneRenderer {
   ): void {
     const { vehicle, place, blend } = sim;
     this.scenery.update?.();
-    this.car.update(
-      sim.carPose,
-      blend,
-      vehicle.wheels,
+    this.car.update(sim.carPose, blend, vehicle.wheels, {
       braking,
-      vehicle.powertrain.gear < 0,
-    );
+      reversing: vehicle.powertrain.gear < 0,
+      signals: sim.signals.lit,
+    });
     this.cones.forEach((cone, index) => {
       const pose = sim.conePoses[index];
       cone.position.lerpVectors(pose.lastPosition, pose.position, blend);

@@ -1,5 +1,11 @@
 import type { KeyAction } from "@/features/driving/input";
-import type { CarSetup, PlaceId, SpeedNotice } from "@/features/driving/sim";
+import type {
+  CarSetup,
+  LitSides,
+  PlaceId,
+  SpeedNotice,
+  TurnSignal,
+} from "@/features/driving/sim";
 
 export type WheelTelemetry = {
   /** Vertical load (N) */
@@ -19,6 +25,9 @@ export type Telemetry = {
   abs: boolean;
   tractionControl: boolean;
   stability: boolean;
+  signal: TurnSignal;
+  /** Arrows that are bright now */
+  arrows: LitSides;
   /** Limit or advised speed in force, if the dashboard shows signs */
   notice: SpeedNotice | undefined;
   /** Above that speed */

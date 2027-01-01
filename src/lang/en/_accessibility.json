@@ -14,5 +14,11 @@
   "speedSign": {
     "advised": "Advised speed: {{speed}} km/h",
     "limit": "Speed limit: {{speed}} km/h"
+  },
+  "signal": {
+    "off": "Turn signals off",
+    "left": "Left turn signal on",
+    "right": "Right turn signal on",
+    "hazard": "Hazard lights on"
   }
 }

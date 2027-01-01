@@ -3,6 +3,7 @@ import { Quaternion, Vector3 } from "three";
 
 import type { DrivingPlace } from "@/features/driving/sim/place";
 import { CONE } from "@/features/driving/sim/track";
+import { TurnSignals } from "@/features/driving/sim/turnSignals";
 import {
   Vehicle,
   type CarSetup,
@@ -39,6 +40,7 @@ const follow = (pose: TrackedPose, body: RAPIER.RigidBody) => {
 export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
   readonly place: P;
   readonly vehicle: Vehicle;
+  readonly signals = new TurnSignals();
   readonly carPose = createPose();
   readonly conePoses: TrackedPose[];
   /** Progress between the last two physics steps, 0 to 1 */
@@ -75,6 +77,7 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
   /** Car back to the start and cones back in place */
   reset(): void {
     this.vehicle.reset(this.place.spawn);
+    this.signals.off();
     this.coneBodies.forEach((body, index) => {
       body.setTranslation(this.place.cones[index], true);
       body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
@@ -111,6 +114,12 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
     this.place.advance(STEP);
     this.vehicle.step(STEP, input);
     this.world.step();
+    const { body, forwardSpeed, steerAngle } = this.vehicle;
+    this.signals.advance(STEP, {
+      yawRate: body.angvel().y,
+      forwardSpeed,
+      steerAngle,
+    });
     this.trackPoses();
   }
 

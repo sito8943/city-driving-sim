@@ -1,3 +1,5 @@
+import { TurnSignal } from "@/features/driving/sim";
+
 import type { Telemetry } from "./types";
 
 /** Seconds between dashboard updates */
@@ -16,6 +18,8 @@ export const IDLE_TELEMETRY: Telemetry = {
   abs: false,
   tractionControl: false,
   stability: false,
+  signal: TurnSignal.Off,
+  arrows: { left: false, right: false },
   notice: undefined,
   tooFast: false,
   inside: false,

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import RAPIER from "@dimforge/rapier3d-compat";
-import { Vector3 } from "three";
+import { Quaternion, Vector3 } from "three";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -70,6 +70,59 @@ describe("city layout", () => {
     expect(notice(COLUMNS[1].at - 2, -40, north)?.kmh).toBe(30);
     expect(notice(40, ROWS[3].at + 2, east)?.kmh).toBe(30);
     expect(notice(400, 0, east)).toBeUndefined();
+  });
+});
+
+describe("street signs", () => {
+  it("stand on the sidewalk, clear of each other", () => {
+    const signs = [
+      ...city.limitSigns,
+      ...city.crossingSigns,
+      ...city.lamps,
+      ...city.approaches.filter(({ control }) => control).map((a) => a.post),
+    ];
+    signs.forEach(({ x, z }, index) => {
+      expect(city.surfaceAt(x, z).kind).toBe(SurfaceKind.Sidewalk);
+      for (const other of signs.slice(index + 1))
+        expect(Math.hypot(x - other.x, z - other.z)).toBeGreaterThan(0.5);
+    });
+  });
+
+  it("mark every crossing without traffic lights", () => {
+    const quiet = city.approaches.filter(
+      ({ control }) => control !== Control.Signal,
+    );
+    expect(quiet.length).toBeGreaterThan(0);
+    for (const { stop } of quiet)
+      expect(
+        city.crossingSigns.some(
+          ({ x, z }) => Math.hypot(x - stop.x, z - stop.z) < 6,
+        ),
+      ).toBe(true);
+  });
+
+  it("only send drivers to streets that exist", () => {
+    for (const { stop, heading, street, exits } of city.approaches) {
+      const beyond = (x: number, z: number) =>
+        city.surfaceAt(stop.x + heading.x * 11 + x, stop.z + heading.z * 11 + z)
+          .kind === SurfaceKind.Asphalt;
+      const far = street.half + 30;
+      expect(beyond(heading.z * far, -heading.x * far)).toBe(exits.left);
+      expect(beyond(-heading.z * far, heading.x * far)).toBe(exits.right);
+      expect(beyond(heading.x * 30, heading.z * 30)).toBe(exits.ahead);
+    }
+  });
+
+  it("stop a car", () => {
+    const sim = createCitySim();
+    const sign = sim.place.limitSigns.find(({ yaw }) => Math.cos(yaw) < -0.9);
+    if (!sign) throw new Error("No sign faces a car that drives along +Z");
+    sim.vehicle.reset({
+      position: new Vector3(sign.x, 0.15, sign.z - 8),
+      rotation: new Quaternion(),
+    });
+    drive(sim, pedals({ throttle: 0.4 }), 4);
+    expect(sim.carPose.position.z).toBeLessThan(sign.z);
   });
 });
 

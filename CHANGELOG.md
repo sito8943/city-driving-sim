@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 - Unreleased
+
+### Features
+
+- Turn signals that cancel after the turn, and hazard lights: keys Z, X and H, or the D-pad
+- Pedestrian crossing signs, street name plates, lane arrows and STOP painted on the road
+
+### Fixes
+
+- Cars no longer drive through speed limit signs
+
 ## 0.2.0 - 2027-01-01
 
 ### Features

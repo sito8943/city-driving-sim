@@ -11,6 +11,7 @@ import { SceneRenderer } from "@/features/driving/render";
 import {
   createPlace,
   DrivingSim,
+  TurnSignal,
   type CarSetup,
   type DriverInput,
 } from "@/features/driving/sim";
@@ -101,6 +102,7 @@ export class DrivingGame {
     this.flags = flags;
     this.sim.vehicle.features = flags.features;
     this.sim.vehicle.tuning = flags.tuning;
+    if (!flags.features.turnSignals) this.sim.signals.off();
     this.recorder?.add("flags", flags);
   }
 
@@ -130,6 +132,15 @@ export class DrivingGame {
       case DriverCommand.Tuning:
         this.handlers.onToggleTuning();
         break;
+      case DriverCommand.SignalLeft:
+        this.signal(TurnSignal.Left);
+        break;
+      case DriverCommand.SignalRight:
+        this.signal(TurnSignal.Right);
+        break;
+      case DriverCommand.Hazard:
+        this.signal(TurnSignal.Hazard);
+        break;
       case DriverCommand.Pause:
         this.handlers.onPause();
         break;
@@ -139,6 +150,10 @@ export class DrivingGame {
   private shift(direction: 1 | -1): void {
     const { powertrain, setup, forwardSpeed } = this.sim.vehicle;
     powertrain.shift(direction, setup.gearbox, forwardSpeed);
+  }
+
+  private signal(side: Exclude<TurnSignal, "off">): void {
+    if (this.flags.features.turnSignals) this.sim.signals.toggle(side);
   }
 
   private readonly onFrame = (time: number): void => {
@@ -186,7 +201,7 @@ export class DrivingGame {
   }
 
   private readTelemetry(input: DriverInput): Telemetry {
-    const { vehicle, carPose, place } = this.sim;
+    const { vehicle, carPose, place, signals } = this.sim;
     this.heading.set(0, 0, 1).applyQuaternion(carPose.rotation);
     const speed = Math.abs(vehicle.forwardSpeed) * 3.6;
     const notice = this.flags.features.signAlert
@@ -202,6 +217,8 @@ export class DrivingGame {
       abs: vehicle.absActive,
       tractionControl: vehicle.tractionActive,
       stability: vehicle.stabilityActive,
+      signal: signals.active,
+      arrows: signals.lit,
       notice,
       tooFast: !!notice && speed > notice.kmh + SPEED_TOLERANCE,
       inside: this.renderer.chaseCamera.inside,

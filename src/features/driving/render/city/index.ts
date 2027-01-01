@@ -5,6 +5,8 @@ import type { City } from "@/features/driving/sim";
 import { createBuildings } from "./buildings";
 import {
   createLamps,
+  createNamePlates,
+  createRoadMarks,
   createSigns,
   createTrees,
   TrafficLights,
@@ -24,6 +26,8 @@ export const createCity = (city: City): { root: Group; update: () => void } => {
     createBuildings(city.buildings),
     createLamps(city.lamps),
     createSigns(city),
+    createNamePlates(city),
+    createRoadMarks(city),
     createTrees(city.trees),
     lights.root,
   );

@@ -29,6 +29,8 @@
     "steer": "Volante",
     "handbrake": "Freno de mano",
     "shift": "Bajar / subir marcha",
+    "signals": "Intermitente izquierdo / derecho",
+    "hazard": "Luces de emergencia",
     "camera": "Cambiar cámara",
     "tuning": "Ajustes del coche",
     "reset": "Volver a la salida",
