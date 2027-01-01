@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { DrivingGame } from "@/features/driving/game";
 import type { CarFlags } from "@/features/driving/flags";
-import type { CarSetup } from "@/features/driving/sim";
+import type { CarSetup, PlaceId } from "@/features/driving/sim";
 
 export const GameStatus = {
   Loading: "loading",
@@ -14,6 +14,7 @@ export type GameStatus = (typeof GameStatus)[keyof typeof GameStatus];
 
 type Options = {
   canvasRef: RefObject<HTMLCanvasElement | null>;
+  place: PlaceId;
   setup: CarSetup;
   flags: CarFlags;
   paused: boolean;
@@ -23,11 +24,12 @@ type Options = {
 
 /**
  * Starts the game on a canvas and keeps setup, flags and pause in sync
- * @param options - canvas, setup, flags, pause state and command handlers
+ * @param options - canvas, place, setup, flags, pause state and command handlers
  * @returns the running game, or null while loading or after a failure
  */
 export const useDrivingGame = ({
   canvasRef,
+  place,
   setup,
   flags,
   paused,
@@ -49,6 +51,7 @@ export const useDrivingGame = ({
     let running: DrivingGame | undefined;
     DrivingGame.start({
       canvas,
+      place,
       setup: latest.current.setup,
       onPause: () => latest.current.onPause(),
       onToggleTuning: () => latest.current.onToggleTuning(),
@@ -69,8 +72,11 @@ export const useDrivingGame = ({
     return () => {
       cancelled = true;
       running?.dispose();
+      // Another place is another game
+      setGame(null);
+      setStatus(GameStatus.Loading);
     };
-  }, [canvasRef]);
+  }, [canvasRef, place]);
 
   useEffect(() => game?.applySetup(setup), [game, setup]);
   useEffect(() => game?.applyFlags(flags), [game, flags]);

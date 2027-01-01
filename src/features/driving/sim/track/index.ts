@@ -10,13 +10,4 @@ export {
   ROAD_WIDTH,
   SKID_CIRCLE,
 } from "./constants";
-export { SurfaceKind } from "./types";
-export type {
-  Barrier,
-  CornerSign,
-  Ramp,
-  Rect,
-  Surface,
-  SurfaceLookup,
-  TrackSample,
-} from "./types";
+export type { Barrier, CornerSign, Ramp, Rect, TrackSample } from "./types";

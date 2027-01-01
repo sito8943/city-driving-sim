@@ -1,0 +1,9 @@
+@reference "@/styles/global.css";
+
+.choice-group {
+  @apply flex flex-col gap-2;
+}
+
+.choice-options {
+  @apply flex flex-wrap gap-2;
+}

@@ -1,13 +1,8 @@
 import type RAPIER from "@dimforge/rapier3d-compat";
 import { Quaternion, Vector3 } from "three";
 
-import {
-  BARRIER_SIZE,
-  CONE,
-  RAMPS,
-  rampProfile,
-  Track,
-} from "@/features/driving/sim/track";
+import type { DrivingPlace } from "@/features/driving/sim/place";
+import { CONE } from "@/features/driving/sim/track";
 import {
   Vehicle,
   type CarSetup,
@@ -40,9 +35,9 @@ const follow = (pose: TrackedPose, body: RAPIER.RigidBody) => {
   pose.settled = asleep;
 };
 
-/** Track, cones and car in one physics world. No drawing, so tests can run it */
-export class DrivingSim {
-  readonly track = new Track();
+/** Place, cones and car in one physics world. No drawing, so tests can run it */
+export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
+  readonly place: P;
   readonly vehicle: Vehicle;
   readonly carPose = createPose();
   readonly conePoses: TrackedPose[];
@@ -56,18 +51,20 @@ export class DrivingSim {
   /**
    * @param rapier - initialized Rapier module (`await RAPIER.init()` first)
    * @param setup - car setup
+   * @param place - where to drive
    */
-  constructor(rapier: typeof RAPIER, setup: CarSetup) {
+  constructor(rapier: typeof RAPIER, setup: CarSetup, place: P) {
+    this.place = place;
     this.world = new rapier.World({ x: 0, y: -9.81, z: 0 });
     this.world.timestep = STEP;
     this.buildGround(rapier);
-    this.coneBodies = this.track.cones.map(() => this.createCone(rapier));
-    this.conePoses = this.track.cones.map(createPose);
+    this.coneBodies = this.place.cones.map(() => this.createCone(rapier));
+    this.conePoses = this.place.cones.map(createPose);
     this.vehicle = new Vehicle(
       rapier,
       this.world,
-      this.track.surfaceAt,
-      this.track.spawn,
+      this.place.surfaceAt,
+      this.place.spawn,
     );
     this.vehicle.applySetup(setup);
     // Ray casts only see colliders after one world step
@@ -77,9 +74,9 @@ export class DrivingSim {
 
   /** Car back to the start and cones back in place */
   reset(): void {
-    this.vehicle.reset(this.track.spawn);
+    this.vehicle.reset(this.place.spawn);
     this.coneBodies.forEach((body, index) => {
-      body.setTranslation(this.track.cones[index], true);
+      body.setTranslation(this.place.cones[index], true);
       body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
       body.setLinvel({ x: 0, y: 0, z: 0 }, true);
       body.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -111,6 +108,7 @@ export class DrivingSim {
    * @param input - driver input
    */
   step(input: DriverInput): void {
+    this.place.advance(STEP);
     this.vehicle.step(STEP, input);
     this.world.step();
     this.trackPoses();
@@ -133,35 +131,24 @@ export class DrivingSim {
         .setTranslation(0, -1, 0)
         .setFriction(0.7),
     );
-    for (const ramp of RAMPS) {
-      const points = rampProfile(ramp).flatMap(([z, y]) => [
-        -ramp.width / 2,
-        y,
-        z,
-        ramp.width / 2,
-        y,
-        z,
-      ]);
-      const hull = rapier.ColliderDesc.convexHull(new Float32Array(points));
-      if (!hull) throw new Error("Ramp outline is not a valid solid");
-      this.world.createCollider(hull.setTranslation(ramp.x, 0, ramp.z));
+    for (const corners of this.place.hulls) {
+      const hull = rapier.ColliderDesc.convexHull(corners);
+      if (!hull) throw new Error("Hull corners are not a valid solid");
+      this.world.createCollider(hull);
     }
-    for (const { x, z, yaw } of this.track.barriers) {
+    for (const solid of this.place.solids) {
+      const [width, height, length] = solid.size;
       this.world.createCollider(
-        rapier.ColliderDesc.cuboid(
-          BARRIER_SIZE.width / 2,
-          BARRIER_SIZE.height / 2,
-          BARRIER_SIZE.length / 2,
-        )
-          .setTranslation(x, BARRIER_SIZE.height / 2, z)
+        rapier.ColliderDesc.cuboid(width / 2, height / 2, length / 2)
+          .setTranslation(solid.x, solid.y, solid.z)
           .setRotation({
             x: 0,
-            y: Math.sin(yaw / 2),
+            y: Math.sin(solid.yaw / 2),
             z: 0,
-            w: Math.cos(yaw / 2),
+            w: Math.cos(solid.yaw / 2),
           })
-          .setFriction(0.25)
-          .setRestitution(0.15),
+          .setFriction(solid.friction)
+          .setRestitution(solid.restitution),
       );
     }
   }

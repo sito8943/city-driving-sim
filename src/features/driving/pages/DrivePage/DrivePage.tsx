@@ -19,8 +19,13 @@ import {
   useCarFlags,
   useDrivingGame,
 } from "@/features/driving/hooks";
-import { loadSetup, saveSetup } from "@/features/driving/setup";
-import type { CarSetup } from "@/features/driving/sim";
+import {
+  loadPlace,
+  loadSetup,
+  savePlace,
+  saveSetup,
+} from "@/features/driving/setup";
+import type { CarSetup, PlaceId } from "@/features/driving/sim";
 
 import "./styles.css";
 
@@ -29,6 +34,7 @@ function DrivePage() {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [setup, setSetup] = useState(loadSetup);
+  const [place, setPlace] = useState(loadPlace);
   const flags = useCarFlags();
   const carSetup = useMemo(() => withFlags(setup, flags), [setup, flags]);
   const [paused, setPaused] = useState(true);
@@ -39,6 +45,7 @@ function DrivePage() {
   const toggleTuning = useCallback(() => setTuning((open) => !open), []);
   const { game, status } = useDrivingGame({
     canvasRef,
+    place,
     setup: carSetup,
     flags,
     paused,
@@ -51,6 +58,11 @@ function DrivePage() {
     saveSetup(next);
   };
 
+  const changePlace = (next: PlaceId) => {
+    setPlace(next);
+    savePlace(next);
+  };
+
   const actions = [
     { key: "tuning", icon: faSliders, onClick: toggleTuning },
     { key: "camera", icon: faCamera, onClick: () => game?.nextCamera() },
@@ -61,6 +73,8 @@ function DrivePage() {
   return (
     <main className="drive">
       <canvas
+        // A used canvas keeps drawing state that breaks the next renderer
+        key={place}
         ref={canvasRef}
         className="drive-canvas"
         aria-label={t("_accessibility:view")}
@@ -113,16 +127,18 @@ function DrivePage() {
               onClose={toggleTuning}
             />
           ) : null}
-          <PauseDialog
-            open={paused}
-            first={!hasDriven}
-            onResume={() => {
-              setPaused(false);
-              setHasDriven(true);
-            }}
-          />
         </>
       ) : null}
+      <PauseDialog
+        open={paused && status !== GameStatus.Failed}
+        first={!hasDriven}
+        place={place}
+        onPlaceChange={changePlace}
+        onResume={() => {
+          setPaused(false);
+          setHasDriven(true);
+        }}
+      />
     </main>
   );
 }

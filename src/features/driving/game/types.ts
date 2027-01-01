@@ -1,5 +1,5 @@
 import type { KeyAction } from "@/features/driving/input";
-import type { CarSetup, CornerSign } from "@/features/driving/sim";
+import type { CarSetup, PlaceId, SpeedNotice } from "@/features/driving/sim";
 
 export type WheelTelemetry = {
   /** Vertical load (N) */
@@ -19,9 +19,9 @@ export type Telemetry = {
   abs: boolean;
   tractionControl: boolean;
   stability: boolean;
-  /** Advised speed in force, if the dashboard shows signs */
-  sign: Pick<CornerSign, "toLeft" | "advisedKmh"> | undefined;
-  /** Above the advised speed */
+  /** Limit or advised speed in force, if the dashboard shows signs */
+  notice: SpeedNotice | undefined;
+  /** Above that speed */
   tooFast: boolean;
   /** Driver's seat view, where the car has its own instruments */
   inside: boolean;
@@ -41,4 +41,5 @@ export type GameHandlers = {
 export type GameOptions = GameHandlers & {
   canvas: HTMLCanvasElement;
   setup: CarSetup;
+  place: PlaceId;
 };

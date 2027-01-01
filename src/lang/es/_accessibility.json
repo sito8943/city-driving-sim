@@ -1,5 +1,5 @@
 {
-  "view": "Vista 3D del coche y la pista de pruebas",
+  "view": "Vista 3D del coche y de donde conduces",
   "gauge": "{{speed}} km/h, marcha {{gear}}",
   "tires": "Carga y agarre de cada rueda",
   "dashboard": "Cuadro de mandos",
@@ -7,6 +7,12 @@
   "closeTuning": "Cerrar ajustes del coche",
   "resume": "Cerrar y conducir",
   "language": "Idioma",
-  "advisedSpeed": "Velocidad aconsejada: {{speed}} km/h",
-  "tooFast": "Vas demasiado rápido: velocidad aconsejada {{speed}} km/h"
+  "tooFast": {
+    "advised": "Vas demasiado rápido: velocidad aconsejada {{speed}} km/h",
+    "limit": "Vas demasiado rápido: límite de {{speed}} km/h"
+  },
+  "speedSign": {
+    "advised": "Velocidad aconsejada: {{speed}} km/h",
+    "limit": "Límite de velocidad: {{speed}} km/h"
+  }
 }

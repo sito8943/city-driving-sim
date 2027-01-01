@@ -63,7 +63,7 @@ describe("handling", () => {
 
   it("puts a cone back after it was knocked over", () => {
     const sim = createSim();
-    const cone = sim.track.cones[0];
+    const cone = sim.place.cones[0];
     sim.vehicle.reset({
       position: new Vector3(cone.x, 0, cone.z - 10),
       rotation: new Quaternion(),

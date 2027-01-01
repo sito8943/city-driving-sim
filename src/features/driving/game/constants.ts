@@ -16,7 +16,7 @@ export const IDLE_TELEMETRY: Telemetry = {
   abs: false,
   tractionControl: false,
   stability: false,
-  sign: undefined,
+  notice: undefined,
   tooFast: false,
   inside: false,
   lateralG: 0,

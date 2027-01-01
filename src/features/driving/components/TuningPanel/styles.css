@@ -58,14 +58,6 @@
   @apply border-t border-border px-4 py-3;
 }
 
-.choice-group {
-  @apply flex flex-col gap-2;
-}
-
-.choice-options {
-  @apply flex flex-wrap gap-2;
-}
-
 @media (max-height: 560px) {
   .tuning-panel {
     max-height: calc(100svh - 2rem);

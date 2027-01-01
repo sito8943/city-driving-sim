@@ -9,6 +9,7 @@ import {
 } from "@/features/driving/input";
 import { SceneRenderer } from "@/features/driving/render";
 import {
+  createPlace,
   DrivingSim,
   type CarSetup,
   type DriverInput,
@@ -53,9 +54,9 @@ export class DrivingGame {
     return new DrivingGame(options);
   }
 
-  private constructor({ canvas, setup, ...handlers }: GameOptions) {
+  private constructor({ canvas, setup, place, ...handlers }: GameOptions) {
     this.handlers = handlers;
-    this.sim = new DrivingSim(RAPIER, setup);
+    this.sim = new DrivingSim(RAPIER, setup, createPlace(place));
     this.renderer = new SceneRenderer(canvas, this.sim);
     this.input = new InputManager(this.onCommand, (key, down) =>
       this.recorder?.add("key", { key, down }),
@@ -168,7 +169,7 @@ export class DrivingGame {
   };
 
   private record(input: DriverInput): void {
-    const { vehicle, carPose, track } = this.sim;
+    const { vehicle, carPose, place } = this.sim;
     const { x, z } = carPose.position;
     this.recorder?.add("state", {
       ...this.telemetry,
@@ -177,18 +178,19 @@ export class DrivingGame {
       yawRate: (vehicle.body.angvel().y * 180) / Math.PI,
       x,
       z,
-      surface: track.surfaceAt(x, z).kind,
-      fromCenter: Math.min(999, track.distanceToCenter(x, z)),
+      surface: place.surfaceAt(x, z).kind,
+      fromCenter: Math.min(999, place.distanceToCenter(x, z)),
+      place: place.id,
       setup: vehicle.setup,
     });
   }
 
   private readTelemetry(input: DriverInput): Telemetry {
-    const { vehicle, carPose, track } = this.sim;
+    const { vehicle, carPose, place } = this.sim;
     this.heading.set(0, 0, 1).applyQuaternion(carPose.rotation);
     const speed = Math.abs(vehicle.forwardSpeed) * 3.6;
-    const sign = this.flags.features.signAlert
-      ? track.signAt(carPose.position, this.heading)
+    const notice = this.flags.features.signAlert
+      ? place.noticeAt(carPose.position, this.heading)
       : undefined;
     return {
       speed,
@@ -200,8 +202,8 @@ export class DrivingGame {
       abs: vehicle.absActive,
       tractionControl: vehicle.tractionActive,
       stability: vehicle.stabilityActive,
-      sign,
-      tooFast: !!sign && speed > sign.advisedKmh + SPEED_TOLERANCE,
+      notice,
+      tooFast: !!notice && speed > notice.kmh + SPEED_TOLERANCE,
       inside: this.renderer.chaseCamera.inside,
       lateralG: vehicle.acceleration.left,
       forwardG: vehicle.acceleration.forward,

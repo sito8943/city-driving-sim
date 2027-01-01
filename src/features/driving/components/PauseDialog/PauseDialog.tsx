@@ -1,7 +1,9 @@
 import { Button, Dialog } from "@sito/ui";
 import { useTranslation } from "react-i18next";
 
+import { ChoiceGroup } from "@/features/driving/components/ChoiceGroup";
 import { CONTROL_HINTS } from "@/features/driving/input";
+import { PlaceId } from "@/features/driving/sim";
 import { Language } from "@/lang/constants";
 
 import "./styles.css";
@@ -10,11 +12,19 @@ type PauseDialogProps = {
   open: boolean;
   /** True before the first drive: it is a welcome, not a pause */
   first: boolean;
+  place: PlaceId;
+  onPlaceChange: (place: PlaceId) => void;
   onResume: () => void;
 };
 
 /** Welcome and pause screen with the controls */
-function PauseDialog({ open, first, onResume }: PauseDialogProps) {
+function PauseDialog({
+  open,
+  first,
+  place,
+  onPlaceChange,
+  onResume,
+}: PauseDialogProps) {
   const { t, i18n } = useTranslation();
 
   return (
@@ -26,6 +36,15 @@ function PauseDialog({ open, first, onResume }: PauseDialogProps) {
     >
       <div className="pause">
         {first ? <p>{t("_pages:pause.intro")}</p> : null}
+        <ChoiceGroup
+          label={t("_pages:pause.place")}
+          value={place}
+          options={Object.values(PlaceId).map((value) => ({
+            value,
+            label: t(`_pages:pause.places.${value}`),
+          }))}
+          onChange={onPlaceChange}
+        />
         <dl className="pause-controls">
           {CONTROL_HINTS.map(([action, keys]) => (
             <div key={action}>

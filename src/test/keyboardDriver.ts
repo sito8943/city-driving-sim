@@ -9,6 +9,8 @@ const REACTION_STEPS = 18;
 
 /** Distance from the path where the driver stops tapping (m) */
 const RUNNING_WIDE = 1.2;
+/** Only in fast bends (m/s): in town that would be far too much steering */
+const FAST = 10;
 
 export type DriveReport = {
   seconds: number;
@@ -80,7 +82,8 @@ export const followPath = (
       // Taps to hold the line, but keeps the key down when running wide
       const keepTurning =
         Math.abs(wanted) > 0.012 &&
-        (offset > RUNNING_WIDE || wanted * (wanted - vehicle.steerAngle) > 0);
+        ((offset > RUNNING_WIDE && speed > FAST) ||
+          wanted * (wanted - vehicle.steerAngle) > 0);
       delayed.push(keepTurning ? Math.sign(wanted) : 0);
       input.steer =
         delayed.length > REACTION_STEPS ? (delayed.shift() ?? 0) : 0;

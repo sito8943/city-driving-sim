@@ -1,5 +1,5 @@
 {
-  "view": "3D view of the car and the test track",
+  "view": "3D view of the car and the place you drive in",
   "gauge": "{{speed}} km/h, gear {{gear}}",
   "tires": "Load and grip of each tire",
   "dashboard": "Dashboard",
@@ -7,6 +7,12 @@
   "closeTuning": "Close car setup",
   "resume": "Close and drive",
   "language": "Language",
-  "advisedSpeed": "Advised speed: {{speed}} km/h",
-  "tooFast": "Too fast: advised speed {{speed}} km/h"
+  "tooFast": {
+    "advised": "Too fast: advised speed {{speed}} km/h",
+    "limit": "Too fast: the limit is {{speed}} km/h"
+  },
+  "speedSign": {
+    "advised": "Advised speed: {{speed}} km/h",
+    "limit": "Speed limit: {{speed}} km/h"
+  }
 }

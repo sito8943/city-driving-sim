@@ -8,6 +8,13 @@
   border-color: #f6f6f2;
 }
 
+.speed-sign.limit {
+  @apply rounded-full text-xl;
+  color: #111111;
+  background-color: #f6f6f2;
+  border: 6px solid #c4161c;
+}
+
 .speed-sign.empty {
   @apply border-border bg-transparent opacity-40;
 }

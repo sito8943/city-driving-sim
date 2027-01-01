@@ -17,17 +17,24 @@ import {
 } from "three";
 import { Sky } from "three/examples/jsm/objects/Sky.js";
 
-import { SurfaceKind, type DrivingSim } from "@/features/driving/sim";
+import {
+  City,
+  SurfaceKind,
+  Track,
+  type DrivingPlace,
+  type DrivingSim,
+} from "@/features/driving/sim";
 
 import { CarModel } from "./car";
 import { ChaseCamera } from "./chaseCamera";
+import { createCity } from "./city";
 import { Cockpit, type DashboardReadings } from "./cockpit";
 import { createCone, createEnvironment } from "./scene";
 import { SkidMarks } from "./skidMarks";
 
 const SUN = new Vector3().setFromSphericalCoords(
   1,
-  MathUtils.degToRad(52),
+  MathUtils.degToRad(33),
   MathUtils.degToRad(-125),
 );
 
@@ -41,6 +48,15 @@ type Frame = {
   mirrors: boolean;
 };
 
+/** Scenery of a place, and what it must do every frame */
+const createScenery = (
+  place: DrivingPlace,
+): { root: Group; update?: () => void } => {
+  if (place instanceof City) return createCity(place);
+  if (place instanceof Track) return { root: createEnvironment(place) };
+  throw new Error(`Nothing draws the place "${place.id}"`);
+};
+
 /** Draws the simulation. Reads it, never changes it */
 export class SceneRenderer {
   readonly chaseCamera = new ChaseCamera();
@@ -50,6 +66,7 @@ export class SceneRenderer {
   private readonly car: CarModel;
   private readonly cockpit = new Cockpit();
   private readonly cones: Group[];
+  private readonly scenery: ReturnType<typeof createScenery>;
   private readonly skidMarks = new SkidMarks();
   private readonly sky: WebGLRenderTarget;
 
@@ -71,12 +88,13 @@ export class SceneRenderer {
     this.renderer.toneMappingExposure = 0.6;
 
     this.sky = this.createSky();
-    this.createLights();
+    this.createLights(sim.place instanceof City ? 76 : 38);
     this.car = new CarModel(sim.vehicle.wheels);
     this.car.root.add(this.cockpit.root);
     this.cones = sim.conePoses.map(createCone);
+    this.scenery = createScenery(sim.place);
     this.scene.add(
-      createEnvironment(sim.track),
+      this.scenery.root,
       this.car.root,
       ...this.cones,
       this.skidMarks.mesh,
@@ -103,7 +121,8 @@ export class SceneRenderer {
     sim: DrivingSim,
     { braking, elapsed, readings, mirrors }: Frame,
   ): void {
-    const { vehicle, track, blend } = sim;
+    const { vehicle, place, blend } = sim;
+    this.scenery.update?.();
     this.car.update(
       sim.carPose,
       blend,
@@ -118,7 +137,7 @@ export class SceneRenderer {
     });
     this.skidMarks.update(
       vehicle.wheels,
-      (x, z) => track.surfaceAt(x, z).kind !== SurfaceKind.Grass,
+      (x, z) => place.surfaceAt(x, z).kind !== SurfaceKind.Grass,
     );
     // The shadow area travels with the car, so it can stay sharp
     this.sun.target.position.copy(this.car.root.position);
@@ -171,10 +190,11 @@ export class SceneRenderer {
     return target;
   }
 
-  private createLights(): void {
+  /** @param reach - shadows are drawn this far around the car (m) */
+  private createLights(reach: number): void {
     const { shadow } = this.sun;
-    const reach = 38;
-    shadow.mapSize.set(2048, 2048);
+    // Same sharpness at any reach
+    shadow.mapSize.setScalar(reach > 40 ? 4096 : 2048);
     shadow.camera.left = -reach;
     shadow.camera.right = reach;
     shadow.camera.top = reach;

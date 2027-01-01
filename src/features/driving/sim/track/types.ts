@@ -1,23 +1,5 @@
 import type { Vector3 } from "three";
 
-export const SurfaceKind = {
-  Asphalt: "asphalt",
-  Kerb: "kerb",
-  Grass: "grass",
-} as const;
-
-export type SurfaceKind = (typeof SurfaceKind)[keyof typeof SurfaceKind];
-
-export type Surface = {
-  kind: SurfaceKind;
-  /** Friction multiplier, 1 = dry asphalt */
-  grip: number;
-  /** Rolling resistance coefficient */
-  rollingDrag: number;
-};
-
-export type SurfaceLookup = (x: number, z: number) => Surface;
-
 /** One point of the center line, with the unit vector to its left */
 export type TrackSample = { point: Vector3; left: Vector3 };
 

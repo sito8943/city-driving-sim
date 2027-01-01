@@ -57,10 +57,7 @@ function Hud({ game, signAlert }: HudProps) {
           gear={telemetry.gear}
         />
         {signAlert ? (
-          <SpeedSign
-            advised={telemetry.sign?.advisedKmh}
-            over={telemetry.tooFast}
-          />
+          <SpeedSign notice={telemetry.notice} over={telemetry.tooFast} />
         ) : null}
       </section>
     </div>

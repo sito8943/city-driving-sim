@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Button, IconButton } from "@sito/ui";
 import { useTranslation } from "react-i18next";
 
+import { ChoiceGroup } from "@/features/driving/components/ChoiceGroup";
 import { SetupSlider } from "@/features/driving/components/SetupSlider";
 import {
   lockedSettings,
@@ -17,7 +18,6 @@ import {
   type CarSetup,
 } from "@/features/driving/sim";
 
-import { ChoiceGroup } from "./ChoiceGroup";
 import { SECTIONS } from "./constants";
 
 import "./styles.css";

@@ -1,6 +1,19 @@
 import { CatmullRomCurve3, Quaternion, Vector3 } from "three";
 
 import {
+  PlaceId,
+  SignKind,
+  type DrivingPlace,
+  type Solid,
+  type SpeedNotice,
+} from "@/features/driving/sim/place";
+import {
+  SurfaceKind,
+  SURFACES,
+  type Surface,
+} from "@/features/driving/sim/surface";
+
+import {
   BARRIER_OFFSET,
   BARRIER_SIZE,
   CONE,
@@ -12,18 +25,10 @@ import {
   SAMPLE_STEP,
   SKID_CIRCLE,
   SLALOM,
-  SURFACES,
 } from "./constants";
 import { findCorners, placeSigns } from "./corners";
-import {
-  SurfaceKind,
-  type Barrier,
-  type Corner,
-  type CornerSign,
-  type Rect,
-  type Surface,
-  type TrackSample,
-} from "./types";
+import type { Barrier, Corner, CornerSign, Rect, TrackSample } from "./types";
+import { RAMPS, rampProfile } from "./utils";
 
 const CELL = 10;
 
@@ -33,11 +38,25 @@ const inside = ({ minX, maxX, minZ, maxZ }: Rect, x: number, z: number) =>
 const cellKey = (x: number, z: number) =>
   `${Math.floor(x / CELL)}:${Math.floor(z / CELL)}`;
 
-/** Test track layout: shared by physics, drawing and the minimap */
-export class Track {
+/** Test track layout: shared by physics and drawing */
+export class Track implements DrivingPlace {
+  readonly id = PlaceId.Track;
   readonly samples: TrackSample[];
   readonly length: number;
   readonly barriers: Barrier[];
+  readonly solids: Solid[];
+  readonly hulls = RAMPS.map(
+    (ramp) =>
+      new Float32Array(
+        rampProfile(ramp).flatMap(([z, y]) =>
+          [-1, 1].flatMap((side) => [
+            ramp.x + (side * ramp.width) / 2,
+            y,
+            ramp.z + z,
+          ]),
+        ),
+      ),
+  );
   readonly cones: Vector3[];
   readonly corners: Corner[];
   readonly signs: CornerSign[];
@@ -71,6 +90,16 @@ export class Track {
       else this.cells.set(key, [index]);
     });
     this.barriers = this.createBarriers();
+    const { width, height, length } = BARRIER_SIZE;
+    this.solids = this.barriers.map(({ x, z, yaw }) => ({
+      x,
+      y: height / 2,
+      z,
+      size: [width, height, length] as const,
+      yaw,
+      friction: 0.25,
+      restitution: 0.15,
+    }));
     this.cones = this.createCones();
     this.corners = findCorners(this.samples);
     this.signs = placeSigns(this.samples, this.corners);
@@ -91,17 +120,22 @@ export class Track {
    * ends. Of two at once, the slower one.
    * @param position - car position
    * @param heading - where the car points
-   * @returns the sign, or undefined off the lap or driving the wrong way
+   * @returns its speed, or undefined off the lap or driving the wrong way
    */
-  signAt(position: Vector3, heading: Vector3): CornerSign | undefined {
+  noticeAt(position: Vector3, heading: Vector3): SpeedNotice | undefined {
     const { index, distance } = this.nearest(position.x, position.z);
     if (distance > ROAD_WIDTH) return undefined;
     const { left } = this.samples[index];
     if (heading.z * left.x - heading.x * left.z <= 0) return undefined;
-    return this.signs
+    const speeds = this.signs
       .filter(({ from, to }) => index >= from && index <= to)
-      .sort((one, other) => one.advisedKmh - other.advisedKmh)[0];
+      .map(({ advisedKmh }) => advisedKmh);
+    if (speeds.length === 0) return undefined;
+    return { kind: SignKind.Advised, kmh: Math.min(...speeds) };
   }
+
+  /** Nothing on the track changes with time */
+  advance(): void {}
 
   private nearest(x: number, z: number): { index: number; distance: number } {
     let index = -1;
