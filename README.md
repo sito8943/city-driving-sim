@@ -82,6 +82,7 @@ The picture loses sharpness on its own when a device cannot reach `targetFps`, a
    - Skilled: smooth, looks far ahead, keeps the flow
    - Reckless: too fast, too close, jumps the amber light, cuts in
 6. Road rules and police. Breaking a rule costs nothing by itself: penalties come at the end, and only if the authorities caught you. They also go after reckless drivers
-7. Missions: driving test, taxi, deliveries
-8. Weather and night
-9. Steering wheel and pedals
+7. Weather and night
+8. Steering wheel and pedals
+
+Backlog, not planned yet: missions (driving test, taxi, deliveries).
