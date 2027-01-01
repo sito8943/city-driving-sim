@@ -8,11 +8,10 @@ export const SurfaceKind = {
 export type SurfaceKind = (typeof SurfaceKind)[keyof typeof SurfaceKind];
 
 export type Surface = {
-  kind: SurfaceKind;
   /** Friction multiplier, 1 = dry asphalt */
-  grip: number;
+  readonly grip: number;
   /** Rolling resistance coefficient */
-  rollingDrag: number;
+  readonly rollingDrag: number;
 };
 
 export type SurfaceLookup = (x: number, z: number) => Surface;

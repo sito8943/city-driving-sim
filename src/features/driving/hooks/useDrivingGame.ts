@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { DrivingGame } from "@/features/driving/game";
+import type { GameConfig } from "@/features/driving/config";
 import type { CarFlags } from "@/features/driving/flags";
 import type { CarSetup, PlaceId } from "@/features/driving/sim";
 
@@ -17,14 +18,15 @@ type Options = {
   place: PlaceId;
   setup: CarSetup;
   flags: CarFlags;
+  config: Readonly<GameConfig>;
   paused: boolean;
   onPause: () => void;
   onToggleTuning: () => void;
 };
 
 /**
- * Starts the game on a canvas and keeps setup, flags and pause in sync
- * @param options - canvas, place, setup, flags, pause state and command handlers
+ * Starts the game on a canvas and keeps setup, flags, config and pause in sync
+ * @param options - canvas, place, setup, flags, config, pause state and command handlers
  * @returns the running game, or null while loading or after a failure
  */
 export const useDrivingGame = ({
@@ -32,17 +34,18 @@ export const useDrivingGame = ({
   place,
   setup,
   flags,
+  config,
   paused,
   onPause,
   onToggleTuning,
 }: Options): { game: DrivingGame | null; status: GameStatus } => {
   const [game, setGame] = useState<DrivingGame | null>(null);
   const [status, setStatus] = useState<GameStatus>(GameStatus.Loading);
-  const latest = useRef({ setup, onPause, onToggleTuning });
+  const latest = useRef({ setup, config, onPause, onToggleTuning });
 
   useEffect(() => {
-    latest.current = { setup, onPause, onToggleTuning };
-  }, [setup, onPause, onToggleTuning]);
+    latest.current = { setup, config, onPause, onToggleTuning };
+  }, [setup, config, onPause, onToggleTuning]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -53,6 +56,7 @@ export const useDrivingGame = ({
       canvas,
       place,
       setup: latest.current.setup,
+      config: latest.current.config,
       onPause: () => latest.current.onPause(),
       onToggleTuning: () => latest.current.onToggleTuning(),
     })
@@ -79,6 +83,7 @@ export const useDrivingGame = ({
   }, [canvasRef, place]);
 
   useEffect(() => game?.applySetup(setup), [game, setup]);
+  useEffect(() => game?.configure(config), [game, config]);
   useEffect(() => game?.applyFlags(flags), [game, flags]);
   useEffect(() => game?.setPaused(paused), [game, paused]);
 

@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Vector3, type Object3D } from "three";
 
 import { DRIVER_EYE } from "../cockpit";
+import { STOCK_CAMERA, type CameraOptions } from "../options";
 
 export const CameraView = {
   Chase: "chase",
@@ -15,16 +16,20 @@ const VIEWS = Object.values(CameraView);
 
 /** A little down, so the road and the dashboard both fit */
 const DRIVER_LOOK = new Vector3(0, -0.11, 1);
-const DRIVER_FOV = 62;
 
-const CHASE = {
-  [CameraView.Chase]: { distance: 5.4, height: 1.55, look: 0.55 },
-  [CameraView.Far]: { distance: 9, height: 3.4, look: 0.4 },
-};
+/** Bonnet view, from the center of mass */
+const HOOD = new Vector3(0, 0.62, 0.55);
+
+/** The chase views look this far above the center of the car (m) */
+const LOOK = { [CameraView.Chase]: 0.55, [CameraView.Far]: 0.4 };
+
+/** Opening gained with speed (degrees per m/s), and how fast (1/s) */
+const ZOOM = { rate: 0.28, follow: 4 };
 
 /** Follows the car. The chase views lag behind, so weight and slides show */
 export class ChaseCamera {
-  readonly camera = new PerspectiveCamera(58, 1, 0.25, 1600);
+  options: Readonly<CameraOptions> = STOCK_CAMERA;
+  readonly camera = new PerspectiveCamera(this.options.opening, 1, 0.25, 1600);
   private view: CameraView = CameraView.Chase;
   private readonly heading = new Vector3(0, 0, 1);
   private readonly target = new Vector3();
@@ -53,9 +58,9 @@ export class ChaseCamera {
    * @param elapsed - frame time (s)
    */
   update(car: Object3D, speed: number, elapsed: number): void {
-    const { camera } = this;
+    const { camera, options } = this;
     if (this.view === CameraView.Cockpit) {
-      camera.fov = DRIVER_FOV;
+      camera.fov = options.driverOpening;
       camera.updateProjectionMatrix();
       camera.position.copy(DRIVER_EYE).applyQuaternion(car.quaternion);
       camera.position.add(car.position);
@@ -66,13 +71,16 @@ export class ChaseCamera {
       return;
     }
     this.forward.set(0, 0, 1).applyQuaternion(car.quaternion);
-    const zoom = 58 + Math.min(14, Math.abs(speed) * 0.28);
+    const zoom =
+      options.opening +
+      Math.min(options.speedOpening, Math.abs(speed) * ZOOM.rate);
     camera.fov +=
-      (zoom - camera.fov) * (this.snap ? 1 : 1 - Math.exp(-elapsed * 4));
+      (zoom - camera.fov) *
+      (this.snap ? 1 : 1 - Math.exp(-elapsed * ZOOM.follow));
     camera.updateProjectionMatrix();
 
     if (this.view === CameraView.Hood) {
-      camera.position.set(0, 0.62, 0.55).applyQuaternion(car.quaternion);
+      camera.position.copy(HOOD).applyQuaternion(car.quaternion);
       camera.position.add(car.position);
       camera.up.set(0, 1, 0).applyQuaternion(car.quaternion);
       this.target.copy(camera.position).addScaledVector(this.forward, 20);
@@ -81,18 +89,22 @@ export class ChaseCamera {
       return;
     }
 
-    const { distance, height, look } = CHASE[this.view];
+    const far = this.view === CameraView.Far;
+    const distance = far ? options.farDistance : options.distance;
+    const height = far ? options.farHeight : options.height;
     const flat = this.forward.setY(0).normalize();
-    const turn = this.snap ? 1 : 1 - Math.exp(-elapsed * 9);
+    const turn = this.snap ? 1 : 1 - Math.exp(-elapsed * options.follow);
     this.heading.lerp(flat, turn).setY(0).normalize();
-    this.height +=
-      (car.position.y - this.height) *
-      (this.snap ? 1 : 1 - Math.exp(-elapsed * 9));
+    this.height += (car.position.y - this.height) * turn;
     camera.up.set(0, 1, 0);
     camera.position
       .set(car.position.x, this.height + height, car.position.z)
       .addScaledVector(this.heading, -distance);
-    this.target.set(car.position.x, this.height + look, car.position.z);
+    this.target.set(
+      car.position.x,
+      this.height + LOOK[this.view],
+      car.position.z,
+    );
     camera.lookAt(this.target);
     this.snap = false;
   }

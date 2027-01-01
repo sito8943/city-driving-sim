@@ -10,6 +10,7 @@ import {
 
 import {
   MASS_HEIGHT,
+  type LitSides,
   type TrackedPose,
   type WheelState,
 } from "@/features/driving/sim";
@@ -28,12 +29,28 @@ import {
 const along = (from: Vector3, to: Vector3, share: number) =>
   new Vector3().lerpVectors(from, to, share);
 
+/** Lamps that are on */
+export type CarLights = {
+  braking: boolean;
+  reversing: boolean;
+  signals: LitSides;
+};
+
+const createSignalLamp = () =>
+  new MeshStandardMaterial({
+    color: 0xb05a10,
+    emissive: 0xff8a00,
+    emissiveIntensity: 0,
+    roughness: 0.3,
+  });
+
 /** Hatchback built from simple shapes. Its origin is the center of mass */
 export class CarModel {
   readonly root = new Group();
   /** Everything a driver sits inside of: hidden in the cockpit view */
   private readonly shell = new Group();
   private readonly wheels: Array<{ steer: Group; roll: Group }>;
+  private readonly paint = createPaint();
   private readonly brakeLight = new MeshStandardMaterial({
     color: 0x8d0f14,
     emissive: 0xff1a1a,
@@ -45,10 +62,18 @@ export class CarModel {
     emissive: 0xffffff,
     emissiveIntensity: 0,
   });
+  private readonly signalLights = {
+    left: createSignalLamp(),
+    right: createSignalLamp(),
+  };
 
-  constructor(wheels: readonly WheelState[]) {
+  /**
+   * @param wheels - wheel states, one drawn wheel for each
+   * @param smooth - fine curves, for the car seen up close
+   */
+  constructor(wheels: readonly WheelState[], smooth = true) {
     this.shell.position.set(0, -MASS_HEIGHT, BODY_SHIFT);
-    this.buildShell(this.shell);
+    this.buildShell(this.shell, smooth);
     this.root.add(this.shell);
     this.wheels = wheels.map(({ left }) => {
       const steer = new Group();
@@ -57,6 +82,12 @@ export class CarModel {
       this.root.add(steer);
       return { steer, roll };
     });
+  }
+
+  /** Materials that other cars show in their own way */
+  get parts() {
+    const { paint, brakeLight, reverseLight, signalLights } = this;
+    return { paint, brakeLight, reverseLight, signalLights };
   }
 
   set shellVisible(visible: boolean) {
@@ -68,15 +99,13 @@ export class CarModel {
    * @param pose - body pose
    * @param blend - progress between the steps, 0 to 1
    * @param wheels - wheel states
-   * @param braking - brake lights on
-   * @param reversing - reverse lights on
+   * @param lights - lamps that are on
    */
   update(
     pose: TrackedPose,
     blend: number,
     wheels: readonly WheelState[],
-    braking: boolean,
-    reversing: boolean,
+    { braking, reversing, signals }: CarLights,
   ): void {
     this.root.position.lerpVectors(pose.lastPosition, pose.position, blend);
     this.root.quaternion.slerpQuaternions(
@@ -93,10 +122,12 @@ export class CarModel {
     });
     this.brakeLight.emissiveIntensity = braking ? 2.6 : 0.15;
     this.reverseLight.emissiveIntensity = reversing ? 1.6 : 0;
+    for (const side of ["left", "right"] as const)
+      this.signalLights[side].emissiveIntensity = signals[side] ? 3 : 0;
   }
 
-  private buildShell(shell: Group): void {
-    const paint = createPaint();
+  private buildShell(shell: Group, smooth: boolean): void {
+    const { paint } = this;
     const glass = new MeshPhysicalMaterial({
       color: 0x0c1116,
       metalness: 0.2,
@@ -123,7 +154,7 @@ export class CarModel {
       return mesh;
     };
 
-    shell.add(new Mesh(lowerBodyGeometry(), paint));
+    shell.add(new Mesh(lowerBodyGeometry(smooth), paint));
     shell.add(new Mesh(cabinGeometry(), glass));
     this.buildRoof(shell, paint, trim);
 
@@ -140,6 +171,12 @@ export class CarModel {
         side * 0.25;
       box([0.3, 0.16, 0.06], [side * 0.68, 0.78, -2], this.brakeLight);
       box([0.1, 0.05, 0.03], [side * 0.48, 0.74, -2.03], this.reverseLight);
+      // Front corner, below the brake light, and on the door mirror
+      const signal = this.signalLights[side > 0 ? "left" : "right"];
+      box([0.2, 0.06, 0.08], [side * 0.7, 0.57, 2], signal).rotation.y =
+        side * 0.25;
+      box([0.3, 0.06, 0.06], [side * 0.68, 0.66, -2.03], signal);
+      box([0.12, 0.03, 0.02], [side * 0.98, 0.97, 0.775], signal);
       box([0.03, 0.08, 1.75], [side * 0.875, 0.25, 0], trim);
       // Door gap and handles
       box([0.006, 0.58, 0.012], [side * 0.872, 0.62, 0.72], trim);

@@ -5,6 +5,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   Vector3,
+  type Camera,
   type Scene,
   type WebGLRenderer,
 } from "three";
@@ -62,18 +63,30 @@ export class Cockpit {
   }
 
   /**
-   * Draws one mirror per frame, in turns. Call after the main picture, so the
+   * Chooses the mirror of this frame: one at a time, in turns
+   * @param car - car model, already placed for this frame
+   * @returns its camera, or undefined when mirrors are off
+   */
+  aimMirror(car: CarModel): Camera | undefined {
+    if (!this.mirrorsOn) return undefined;
+    this.turn = (this.turn + 1) % this.mirrors.length;
+    const mirror = this.mirrors[this.turn];
+    mirror.follow(car.root);
+    return mirror.camera;
+  }
+
+  /**
+   * Draws the mirror chosen for this frame. Call after the main picture, so the
    * shadows are already done
    */
   renderMirrors(renderer: WebGLRenderer, scene: Scene, car: CarModel): void {
     if (!this.mirrorsOn) return;
-    this.turn = (this.turn + 1) % this.mirrors.length;
     const { autoUpdate } = renderer.shadowMap;
     renderer.shadowMap.autoUpdate = false;
     // Mirrors show the car from outside: its flank, and no dashboard
     this.root.visible = false;
     car.shellVisible = true;
-    this.mirrors[this.turn].render(renderer, scene, car.root);
+    this.mirrors[this.turn].render(renderer, scene);
     car.shellVisible = false;
     this.root.visible = true;
     renderer.shadowMap.autoUpdate = autoUpdate;

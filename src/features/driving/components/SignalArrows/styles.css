@@ -1,0 +1,15 @@
+@reference "@/styles/global.css";
+
+.signal-arrows {
+  @apply absolute inset-x-0 top-0 flex justify-between text-2xl text-text-muted sm:text-lg;
+}
+
+.signal-arrows svg {
+  opacity: 0.3;
+}
+
+.signal-arrows .on {
+  /* Color of the real warning lamp, the same in every theme */
+  color: #2fd46f;
+  opacity: 1;
+}

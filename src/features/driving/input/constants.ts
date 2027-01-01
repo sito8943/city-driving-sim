@@ -16,10 +16,13 @@ export const KEYS: Partial<Record<string, KeyBinding>> = {
   KeyR: { command: DriverCommand.Reset },
   KeyC: { command: DriverCommand.Camera },
   KeyT: { command: DriverCommand.Tuning },
+  KeyZ: { command: DriverCommand.SignalLeft },
+  KeyX: { command: DriverCommand.SignalRight },
+  KeyH: { command: DriverCommand.Hazard },
   Escape: { command: DriverCommand.Pause },
 };
 
-/** Standard gamepad: triggers for pedals, bumpers to shift */
+/** Standard gamepad: triggers for pedals, bumpers to shift, D-pad to signal */
 export const PAD_BUTTONS = {
   throttle: 7,
   brake: 6,
@@ -30,16 +33,11 @@ export const PAD_BUTTONS = {
     [3, DriverCommand.Camera],
     [8, DriverCommand.Reset],
     [9, DriverCommand.Pause],
+    [14, DriverCommand.SignalLeft],
+    [15, DriverCommand.SignalRight],
+    [13, DriverCommand.Hazard],
   ],
 } as const;
-
-export const STICK_DEADZONE = 0.08;
-
-/** Slowest speed that counts as moving for the reverse assist (m/s) */
-export const ALMOST_STOPPED = 0.7;
-
-/** Pedal travel per second */
-export const PEDAL_RATE = { press: 3.5, release: 8 };
 
 /** Shown in the controls list: [translation key, keys] */
 export const CONTROL_HINTS = [
@@ -49,6 +47,8 @@ export const CONTROL_HINTS = [
   ["steer", "A D / ← →"],
   ["handbrake", "Space"],
   ["shift", "Q / E"],
+  ["signals", "Z / X"],
+  ["hazard", "H"],
   ["camera", "C"],
   ["tuning", "T"],
   ["reset", "R"],

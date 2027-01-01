@@ -160,3 +160,104 @@ export const limitTexture = (kmh: number): CanvasTexture =>
     context.textBaseline = "middle";
     context.fillText(String(kmh), 128, 136);
   });
+
+/** S-13 sign: pedestrian crossing */
+export const crossingTexture = (): CanvasTexture =>
+  draw(256, (context) => {
+    context.fillStyle = "#f6f6f2";
+    context.fillRect(0, 0, 256, 256);
+    context.fillStyle = "#0b4ea2";
+    context.fillRect(8, 8, 240, 240);
+    context.fillStyle = "#f6f6f2";
+    context.beginPath();
+    context.moveTo(128, 28);
+    context.lineTo(232, 216);
+    context.lineTo(24, 216);
+    context.fill();
+    context.fillStyle = "#111111";
+    for (let stripe = 0; stripe < 5; stripe += 1)
+      context.fillRect(54 + stripe * 32, 190, 18, 16);
+    context.beginPath();
+    context.arc(130, 84, 11, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = "#111111";
+    context.lineCap = "round";
+    const limb = (width: number, ...points: Array<[number, number]>) => {
+      context.lineWidth = width;
+      context.beginPath();
+      for (const [x, y] of points) context.lineTo(x, y);
+      context.stroke();
+    };
+    limb(18, [128, 108], [126, 140]);
+    limb(10, [126, 142], [142, 162], [148, 184]);
+    limb(10, [126, 142], [114, 164], [98, 182]);
+    limb(8, [130, 106], [148, 124], [160, 128]);
+    limb(8, [126, 106], [108, 120], [102, 136]);
+  });
+
+/** Width divided by height of a street name plate */
+export const PLATE_SHAPE = 2.8;
+
+/** Blue enamel plate. The kind of street goes small above the name */
+export const plateTexture = (street: string): CanvasTexture =>
+  draw(512, (context) => {
+    const [kind, ...name] = street.split(" ");
+    const height = 512 / PLATE_SHAPE;
+    context.scale(1, PLATE_SHAPE);
+    context.fillStyle = "#f2f1ea";
+    context.fillRect(0, 0, 512, height);
+    context.fillStyle = "#12397d";
+    context.fillRect(8, 8, 496, height - 16);
+    context.fillStyle = "#f2f1ea";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.font = "36px Georgia, serif";
+    context.fillText(kind.toUpperCase(), 256, 48);
+    context.font = "bold 62px Georgia, serif";
+    context.fillText(name.join(" "), 256, 118, 470);
+  });
+
+const ROAD_PAINT = "#dededa";
+
+/** Letters are stretched by the decal, so drivers read them from low down */
+export const stopPaintTexture = (): CanvasTexture =>
+  draw(256, (context) => {
+    context.fillStyle = ROAD_PAINT;
+    context.font = "bold 92px Arial, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.scale(1, 2.2);
+    context.fillText("STOP", 128, 60, 236);
+  });
+
+export type LaneArrow = { left: boolean; ahead: boolean; right: boolean };
+
+/** Arrow of a lane. Up is the way the cars go */
+export const arrowTexture = ({
+  left,
+  ahead,
+  right,
+}: LaneArrow): CanvasTexture =>
+  draw(256, (context) => {
+    context.fillStyle = ROAD_PAINT;
+    const shape = (...points: Array<[number, number]>) => {
+      context.beginPath();
+      for (const [x, y] of points) context.lineTo(x, y);
+      context.fill();
+    };
+    context.fillRect(114, ahead ? 70 : 118, 28, ahead ? 178 : 130);
+    if (ahead) shape([128, 6], [176, 80], [80, 80]);
+    for (const side of [left && -1, right && 1]) {
+      if (!side) continue;
+      const at = (x: number) => 128 + side * x;
+      shape(
+        [at(-14), 140],
+        [at(60), 104],
+        [at(60), 82],
+        [at(120), 118],
+        [at(60), 156],
+        [at(60), 132],
+        [at(-14), 168],
+      );
+    }
+  });

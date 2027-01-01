@@ -1,23 +1,16 @@
+import { WHEEL_RADIUS } from "@/features/driving/sim/vehicle/constants";
+import type { CarOptions } from "@/features/driving/sim/vehicle/options";
+
 import {
   CLUTCH_CAPACITY,
-  CREEP_TORQUE,
   DRIVELINE_EFFICIENCY,
   ENGAGE_SPEED,
-  ENGINE_INERTIA,
-  FINAL_DRIVE,
   FIRST,
-  GEAR_RATIOS,
-  IDLE_RPM,
-  LIMITER_RPM,
   NEUTRAL,
   REVERSE,
-  SHIFT_COOLDOWN,
-  SHIFT_TIME,
   STALL_RPM,
-  TORQUE_CURVE,
 } from "./constants";
 import { GearboxMode, type DrivelineLoad } from "./types";
-import { WHEEL_RADIUS } from "@/features/driving/sim/vehicle/constants";
 
 const RPM = 30 / Math.PI;
 
@@ -27,17 +20,20 @@ const lerp = (from: number, to: number, share: number) =>
 
 /**
  * Full-throttle engine torque
+ * @param car - its torque curve
  * @param rpm - engine speed
  * @returns torque at the crankshaft (Nm)
  */
-export const engineTorque = (rpm: number): number => {
-  const last = TORQUE_CURVE[TORQUE_CURVE.length - 1];
-  if (rpm >= last[0]) return last[1];
-  const next = TORQUE_CURVE.findIndex(([point]) => point > rpm);
-  const [fromRpm, fromTorque] = TORQUE_CURVE[Math.max(0, next - 1)];
-  const [toRpm, toTorque] = TORQUE_CURVE[next];
-  const share = toRpm === fromRpm ? 0 : (rpm - fromRpm) / (toRpm - fromRpm);
-  return lerp(fromTorque, toTorque, share);
+export const engineTorque = (
+  { torqueRpm, torque }: Pick<CarOptions, "torqueRpm" | "torque">,
+  rpm: number,
+): number => {
+  const next = torqueRpm.findIndex((point) => point > rpm);
+  if (next < 0) return torque[torque.length - 1];
+  const from = Math.max(0, next - 1);
+  const span = torqueRpm[next] - torqueRpm[from];
+  const share = span === 0 ? 0 : (rpm - torqueRpm[from]) / span;
+  return lerp(torque[from], torque[next], share);
 };
 
 /** Friction and pumping losses, felt as engine braking (Nm) */
@@ -45,12 +41,19 @@ const engineDrag = (rpm: number) => 10 + 0.0042 * rpm;
 
 /** Engine, automatic clutch and gearbox */
 export class Powertrain {
+  private readonly car: Readonly<CarOptions>;
   /** Engine speed (rad/s) */
-  private engineSpeed = IDLE_RPM / RPM;
+  private engineSpeed: number;
   private gearIndex = NEUTRAL;
   private shiftLeft = 0;
   private cooldown = 0;
   private cut = false;
+
+  /** @param car - engine and gears. Later changes to this object count */
+  constructor(car: Readonly<CarOptions>) {
+    this.car = car;
+    this.engineSpeed = car.idleRpm / RPM;
+  }
 
   get rpm(): number {
     return this.engineSpeed * RPM;
@@ -66,11 +69,11 @@ export class Powertrain {
   }
 
   private get ratio(): number {
-    return GEAR_RATIOS[this.gearIndex] * FINAL_DRIVE;
+    return this.ratioOf(this.gearIndex) * this.car.finalDrive;
   }
 
   reset(): void {
-    this.engineSpeed = IDLE_RPM / RPM;
+    this.engineSpeed = this.car.idleRpm / RPM;
     this.gearIndex = FIRST;
     this.shiftLeft = 0;
     this.cooldown = 0;
@@ -89,12 +92,12 @@ export class Powertrain {
       if (direction === 1 && this.gearIndex >= FIRST) return false;
       if (direction === -1 && this.gearIndex > FIRST) target = NEUTRAL;
     }
-    if (target < REVERSE || target >= GEAR_RATIOS.length) return false;
+    if (target < REVERSE || target > this.topGear) return false;
     const grinds =
       (target === REVERSE && speed > ENGAGE_SPEED) ||
       (target === FIRST && this.gearIndex === NEUTRAL && speed < -ENGAGE_SPEED);
     const overRevs =
-      direction === -1 && this.rpmIn(target, speed) > LIMITER_RPM;
+      direction === -1 && this.rpmIn(target, speed) > this.car.limiterRpm;
     if (grinds || (target > NEUTRAL && overRevs)) return false;
     this.engage(target);
     return true;
@@ -124,14 +127,19 @@ export class Powertrain {
       !this.isShifting;
     if (!canShift) return;
 
+    const { car } = this;
     const rpm = this.rpmIn(this.gearIndex, speed);
-    const up = lerp(2300, 6250, throttle);
-    const down = lerp(1250, 3700, throttle * throttle);
+    const up = lerp(car.shiftUpCalm, car.shiftUpFast, throttle);
+    const down = lerp(
+      car.shiftDownCalm,
+      car.shiftDownFast,
+      throttle * throttle,
+    );
     if (
       rpm > up &&
       !spinning &&
       brake === 0 &&
-      this.gearIndex < GEAR_RATIOS.length - 1 &&
+      this.gearIndex < this.topGear &&
       this.rpmIn(this.gearIndex + 1, speed) > 1100
     ) {
       this.engage(this.gearIndex + 1);
@@ -161,44 +169,55 @@ export class Powertrain {
     load: DrivelineLoad,
     creep: boolean,
   ): number {
-    const { rpm, ratio } = this;
-    if (rpm > LIMITER_RPM) this.cut = true;
-    else if (rpm < LIMITER_RPM - 150) this.cut = false;
+    const { rpm, ratio, car } = this;
+    if (rpm > car.limiterRpm) this.cut = true;
+    else if (rpm < car.limiterRpm - 150) this.cut = false;
 
-    const idle = Math.min(0.5, Math.max(0, (IDLE_RPM - rpm) / 250));
+    const idle = Math.min(0.5, Math.max(0, (car.idleRpm - rpm) / 250));
     const open = this.cut ? 0 : Math.max(clamp01(throttle), idle);
     const drag = engineDrag(rpm);
-    const torque = open * (engineTorque(rpm) * power + drag) - drag;
+    const torque = open * (engineTorque(car, rpm) * power + drag) - drag;
 
     const inputSpeed = load.wheelSpeed * ratio;
     const capacity = this.clutchCapacity(inputSpeed * RPM, throttle, creep);
     let clutch = 0;
     if (capacity > 0) {
       const inverseInput = ratio * ratio * load.inverseInertia;
-      const engineAcceleration = torque / ENGINE_INERTIA;
+      const engineAcceleration = torque / car.engineInertia;
       const inputAcceleration = ratio * load.wheelTorque * load.inverseInertia;
       const lock =
         ((this.engineSpeed - inputSpeed) / dt +
           engineAcceleration -
           inputAcceleration) /
-        (1 / ENGINE_INERTIA + inverseInput);
+        (1 / car.engineInertia + inverseInput);
       clutch = Math.max(-capacity, Math.min(capacity, lock));
     }
     this.engineSpeed = Math.max(
       STALL_RPM / RPM,
-      this.engineSpeed + ((torque - clutch) / ENGINE_INERTIA) * dt,
+      this.engineSpeed + ((torque - clutch) / car.engineInertia) * dt,
     );
     return clutch * ratio * DRIVELINE_EFFICIENCY;
   }
 
   private rpmIn(gearIndex: number, speed: number): number {
-    return (speed / WHEEL_RADIUS) * GEAR_RATIOS[gearIndex] * FINAL_DRIVE * RPM;
+    const { finalDrive } = this.car;
+    return (speed / WHEEL_RADIUS) * this.ratioOf(gearIndex) * finalDrive * RPM;
+  }
+
+  private get topGear(): number {
+    return FIRST + this.car.gears.length - 1;
+  }
+
+  /** Engine turns per turn of the gearbox. Reverse goes the other way */
+  private ratioOf(gearIndex: number): number {
+    if (gearIndex === REVERSE) return -this.car.reverseGear;
+    return gearIndex === NEUTRAL ? 0 : this.car.gears[gearIndex - FIRST];
   }
 
   private engage(gearIndex: number): void {
     this.gearIndex = gearIndex;
-    this.shiftLeft = SHIFT_TIME;
-    this.cooldown = SHIFT_COOLDOWN;
+    this.shiftLeft = this.car.shiftTime;
+    this.cooldown = this.car.shiftCooldown;
   }
 
   /** Automatic clutch: opens to shift and near idle, bites as revs rise */
@@ -211,6 +230,6 @@ export class Powertrain {
     const rolling = clamp01((inputRpm - 950) / 350);
     const launching = throttle > 0.02 ? clamp01((this.rpm - 1000) / 1400) : 0;
     const bite = Math.max(rolling, launching);
-    return Math.max(CLUTCH_CAPACITY * bite, creep ? CREEP_TORQUE : 0);
+    return Math.max(CLUTCH_CAPACITY * bite, creep ? this.car.creepTorque : 0);
   }
 }

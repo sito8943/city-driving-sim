@@ -1,6 +1,6 @@
 import type { Quaternion, Vector3 } from "three";
 
-import type { SurfaceLookup } from "@/features/driving/sim/surface";
+import type { SurfaceKind } from "@/features/driving/sim/surface";
 
 export const PlaceId = { City: "city", Track: "track" } as const;
 
@@ -34,7 +34,8 @@ export type SpeedNotice = { kind: SignKind; kmh: number };
 export interface DrivingPlace {
   readonly id: PlaceId;
   readonly spawn: { position: Vector3; rotation: Quaternion };
-  readonly surfaceAt: SurfaceLookup;
+  /** What the ground is made of */
+  readonly surfaceAt: (x: number, z: number) => SurfaceKind;
   readonly solids: readonly Solid[];
   /** Corners [x, y, z, ...] of solids with flat sides and no dents */
   readonly hulls: readonly Float32Array[];

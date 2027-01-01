@@ -1,6 +1,6 @@
 export { createPlace } from "./createPlace";
 export { DrivingSim } from "./DrivingSim";
-export type { TrackedPose } from "./DrivingSim";
+export type { TrackedPose } from "./pose";
 export {
   BARRIER_SIZE,
   CONE,
@@ -19,7 +19,13 @@ export type { DrivingPlace, SpeedNotice } from "./place";
 export { seededRandom } from "./random";
 export { SurfaceKind } from "./surface";
 export * from "./city";
-export { GearboxMode, IDLE_RPM, LIMITER_RPM } from "./powertrain";
+export { QUIET_SIM, SIM_OPTIONS, STOCK_SIM } from "./options";
+export type { SimOptions } from "./options";
+export { CAR_COLORS } from "./traffic";
+export type { TrafficCar, Walker } from "./traffic";
+export { TurnSignal } from "./turnSignals";
+export type { LitSides } from "./turnSignals";
+export { GearboxMode } from "./powertrain";
 export {
   clamp,
   DriveLayout,

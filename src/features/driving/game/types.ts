@@ -1,5 +1,12 @@
+import type { GameConfig } from "@/features/driving/config";
 import type { KeyAction } from "@/features/driving/input";
-import type { CarSetup, PlaceId, SpeedNotice } from "@/features/driving/sim";
+import type {
+  CarSetup,
+  LitSides,
+  PlaceId,
+  SpeedNotice,
+  TurnSignal,
+} from "@/features/driving/sim";
 
 export type WheelTelemetry = {
   /** Vertical load (N) */
@@ -12,6 +19,7 @@ export type WheelTelemetry = {
 export type Telemetry = {
   speed: number;
   rpm: number;
+  limiterRpm: number;
   gear: number;
   throttle: number;
   brake: number;
@@ -19,6 +27,9 @@ export type Telemetry = {
   abs: boolean;
   tractionControl: boolean;
   stability: boolean;
+  signal: TurnSignal;
+  /** Arrows that are bright now */
+  arrows: LitSides;
   /** Limit or advised speed in force, if the dashboard shows signs */
   notice: SpeedNotice | undefined;
   /** Above that speed */
@@ -39,6 +50,7 @@ export type GameHandlers = {
 };
 
 export type GameOptions = GameHandlers & {
+  config: Readonly<GameConfig>;
   canvas: HTMLCanvasElement;
   setup: CarSetup;
   place: PlaceId;

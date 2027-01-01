@@ -6,7 +6,6 @@ import {
   DoubleSide,
   ExtrudeGeometry,
   Group,
-  InstancedMesh,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
@@ -35,6 +34,7 @@ import {
   type TrackSample,
 } from "@/features/driving/sim";
 
+import { StaticInstances } from "../visibility";
 import { ribbon } from "./geometry";
 import { createSigns } from "./signs";
 import { kerbTexture, speckledTexture } from "./textures";
@@ -148,23 +148,17 @@ const createRoads = (track: Track): Group => {
   return group;
 };
 
-const createBarriers = (track: Track): InstancedMesh => {
+const createBarriers = ({ barriers }: Track): StaticInstances => {
   const { length, height, width } = BARRIER_SIZE;
-  const mesh = new InstancedMesh(
+  const [white, red] = [new Color(0xd6d6d2), new Color(0xb3262b)];
+  return new StaticInstances(
     new BoxGeometry(width, height, length + 0.15),
     new MeshStandardMaterial({ roughness: 0.75 }),
-    track.barriers.length,
+    barriers.map(({ x, z, yaw }) =>
+      new Matrix4().makeRotationY(yaw).setPosition(x, height / 2, z),
+    ),
+    { colors: barriers.map((_, index) => (index % 4 === 0 ? red : white)) },
   );
-  const colors = [new Color(0xd6d6d2), new Color(0xb3262b)];
-  const matrix = new Matrix4();
-  track.barriers.forEach(({ x, z, yaw }, index) => {
-    matrix.makeRotationY(yaw).setPosition(x, height / 2, z);
-    mesh.setMatrixAt(index, matrix);
-    mesh.setColorAt(index, colors[index % 4 === 0 ? 1 : 0]);
-  });
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
 };
 
 const nearPad = (x: number, z: number) =>
@@ -194,19 +188,15 @@ const createTrees = (track: Track): Group => {
       ),
     });
   }
-  const part = (geometry: BufferGeometry, color: number, tinted: boolean) => {
-    const mesh = new InstancedMesh(
+  const matrices = places.map(({ matrix }) => matrix);
+  const tints = places.map(({ tint }) => tint);
+  const part = (geometry: BufferGeometry, color: number, tinted: boolean) =>
+    new StaticInstances(
       geometry,
       new MeshStandardMaterial({ color, roughness: 1, flatShading: true }),
-      places.length,
+      matrices,
+      { receiveShadow: false, colors: tinted ? tints : undefined },
     );
-    places.forEach(({ matrix, tint }, index) => {
-      mesh.setMatrixAt(index, matrix);
-      if (tinted) mesh.setColorAt(index, tint);
-    });
-    mesh.castShadow = true;
-    return mesh;
-  };
   const group = new Group();
   group.add(
     part(

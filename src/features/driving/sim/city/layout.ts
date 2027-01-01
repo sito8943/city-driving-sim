@@ -11,7 +11,6 @@ import {
   PARKS,
   ROWS,
   SIDEWALK_WIDTH,
-  SIGNAL_CYCLE,
 } from "./constants";
 import {
   Control,
@@ -21,6 +20,7 @@ import {
   type Block,
   type Building,
   type LimitSign,
+  type NamePlate,
   type Post,
   type Street,
 } from "./types";
@@ -138,12 +138,16 @@ export const createApproaches = (): Approach[] =>
         const heading = axis === "z" ? { x: 0, z: sign } : { x: sign, z: 0 };
         const street = axis === "z" ? column : row;
         const across = axis === "z" ? row : column;
+        const [crossing, index] = axis === "z" ? [COLUMNS, i] : [ROWS, j];
+        // Left of the heading is (z, -x): towards +X going +Z, -Z going +X
+        const toLeft = axis === "z" ? sign : -sign;
         const corner = across.half + CORNER_RADIUS;
         const back = corner + CROSSING.length + CROSSING.gap;
         const side = street.half + POST_INSET;
         return [
           {
             axis,
+            junction: { column: i, row: j },
             heading,
             street,
             control: controlOf(
@@ -152,6 +156,11 @@ export const createApproaches = (): Approach[] =>
               axis,
               (to as Street | undefined) !== undefined,
             ),
+            exits: {
+              left: index + toLeft in crossing,
+              ahead: (to as Street | undefined) !== undefined,
+              right: index - toLeft in crossing,
+            },
             stop: {
               x: column.at - heading.x * back,
               z: row.at - heading.z * back,
@@ -161,7 +170,7 @@ export const createApproaches = (): Approach[] =>
               x: column.at - heading.x * corner - heading.z * side,
               z: row.at - heading.z * corner + heading.x * side,
             },
-            offset: ((i * 3 + j * 5) % 7) * (SIGNAL_CYCLE / 7),
+            offset: ((i * 3 + j * 5) % 7) / 7,
           },
         ];
       });
@@ -185,6 +194,46 @@ export const createLimitSigns = (
         kmh: street.limitKmh,
       };
     });
+
+/**
+ * Crossings without traffic lights have their own sign. It stands on the left
+ * where a stop sign already takes the right
+ */
+export const createCrossingSigns = (approaches: readonly Approach[]): Post[] =>
+  approaches
+    .filter(({ control }) => control !== Control.Signal)
+    .map(({ heading, street, stop, control }) => {
+      const side =
+        (control === Control.Stop ? -1 : 1) * (street.half + POST_INSET);
+      const ahead = CROSSING.gap - 0.3;
+      return {
+        x: stop.x + heading.x * ahead - heading.z * side,
+        z: stop.z + heading.z * ahead + heading.x * side,
+        yaw: Math.atan2(-heading.x, -heading.z),
+      };
+    });
+
+/** Names at both ends of every row of houses */
+export const createNamePlates = (blocks: readonly Block[]): NamePlate[] =>
+  COLUMNS.slice(0, -1).flatMap((column, i) =>
+    ROWS.slice(0, -1).flatMap((row, j): NamePlate[] => {
+      const block = blocks[i * (ROWS.length - 1) + j];
+      if (block.park) return [];
+      const { minX, maxX, minZ, maxZ } = shrink(block, SIDEWALK_WIDTH);
+      const [nextColumn, nextRow] = [COLUMNS[i + 1], ROWS[j + 1]];
+      const inset = 1.3;
+      return [
+        ...[minZ + inset, maxZ - inset].flatMap((z) => [
+          { x: minX, z, yaw: -Math.PI / 2, name: column.name },
+          { x: maxX, z, yaw: Math.PI / 2, name: nextColumn.name },
+        ]),
+        ...[minX + inset, maxX - inset].flatMap((x) => [
+          { x, z: minZ, yaw: Math.PI, name: row.name },
+          { x, z: maxZ, yaw: 0, name: nextRow.name },
+        ]),
+      ];
+    }),
+  );
 
 /** Street lamps on alternate sides, clear of the junctions */
 export const createLamps = (): Post[] => {

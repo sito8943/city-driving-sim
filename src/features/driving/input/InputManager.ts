@@ -1,6 +1,7 @@
 import { clamp, type DriverInput } from "@/features/driving/sim";
 
-import { KEYS, PAD_BUTTONS, PEDAL_RATE, STICK_DEADZONE } from "./constants";
+import { KEYS, PAD_BUTTONS } from "./constants";
+import { STOCK_CONTROLS, type ControlOptions } from "./options";
 import type { DriverCommand, KeyAction } from "./types";
 
 const approach = (value: number, target: number, step: number) =>
@@ -24,6 +25,7 @@ export class InputManager {
   };
   /** Off while a dialog is open, so its keys do not drive the car */
   enabled = true;
+  options: Readonly<ControlOptions> = STOCK_CONTROLS;
 
   /**
    * @param onCommand - runs on one-time actions: shift, reset, camera...
@@ -69,13 +71,14 @@ export class InputManager {
   read(elapsed: number): DriverInput {
     const key = (action: KeyAction) => (this.held.has(action) ? 1 : 0);
     const pad = this.readGamepad();
+    const { pedalPress, pedalRelease } = this.options;
 
     // A key is all or nothing: ramp it like a foot moving on the pedal
     const pedal = (value: number, target: number) =>
       approach(
         value,
         target,
-        elapsed * (target > value ? PEDAL_RATE.press : PEDAL_RATE.release),
+        elapsed * (target > value ? pedalPress : pedalRelease),
       );
     this.state.throttle = pedal(
       this.state.throttle,
@@ -122,14 +125,15 @@ export class InputManager {
       if (pressed) this.pressedButtons.add(button);
       else this.pressedButtons.delete(button);
     }
+    const { stickDeadzone, stickCurve } = this.options;
     const stick = pad.axes[0];
-    const travel = Math.max(0, Math.abs(stick) - STICK_DEADZONE);
+    const travel = Math.max(0, Math.abs(stick) - stickDeadzone);
     return {
       throttle: pad.buttons[PAD_BUTTONS.throttle].value,
       brake: pad.buttons[PAD_BUTTONS.brake].value,
       handbrake: pad.buttons[PAD_BUTTONS.handbrake].value,
       // Softer near the center, for small corrections
-      steer: -Math.sign(stick) * (travel / (1 - STICK_DEADZONE)) ** 1.5,
+      steer: -Math.sign(stick) * (travel / (1 - stickDeadzone)) ** stickCurve,
     };
   }
 }

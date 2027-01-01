@@ -4,6 +4,9 @@ export const DriverCommand = {
   Reset: "reset",
   Camera: "camera",
   Tuning: "tuning",
+  SignalLeft: "signalLeft",
+  SignalRight: "signalRight",
+  Hazard: "hazard",
   Pause: "pause",
 } as const;
 

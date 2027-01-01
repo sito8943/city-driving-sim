@@ -1,8 +1,17 @@
 import type RAPIER from "@dimforge/rapier3d-compat";
-import { Quaternion, Vector3 } from "three";
 
+import { City } from "@/features/driving/sim/city";
 import type { DrivingPlace } from "@/features/driving/sim/place";
+import {
+  createPose,
+  follow,
+  type TrackedPose,
+} from "@/features/driving/sim/pose";
 import { CONE } from "@/features/driving/sim/track";
+import { QUIET_SIM, type SimOptions } from "@/features/driving/sim/options";
+import { createSurfaceLookup } from "@/features/driving/sim/surface";
+import { Traffic } from "@/features/driving/sim/traffic";
+import { TurnSignals } from "@/features/driving/sim/turnSignals";
 import {
   Vehicle,
   type CarSetup,
@@ -10,40 +19,21 @@ import {
 } from "@/features/driving/sim/vehicle";
 
 import { MAX_FRAME, STEP } from "./constants";
-import type { TrackedPose } from "./types";
-
-const createPose = (): TrackedPose => ({
-  position: new Vector3(),
-  rotation: new Quaternion(),
-  lastPosition: new Vector3(),
-  lastRotation: new Quaternion(),
-  settled: false,
-});
-
-/** Remembers the last pose and reads the new one */
-const follow = (pose: TrackedPose, body: RAPIER.RigidBody) => {
-  const asleep = body.isSleeping();
-  if (asleep && pose.settled) return;
-  pose.lastPosition.copy(pose.position);
-  pose.lastRotation.copy(pose.rotation);
-  pose.position.copy(body.translation());
-  pose.rotation.copy(body.rotation());
-  if (asleep) {
-    pose.lastPosition.copy(pose.position);
-    pose.lastRotation.copy(pose.rotation);
-  }
-  pose.settled = asleep;
-};
 
 /** Place, cones and car in one physics world. No drawing, so tests can run it */
 export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
   readonly place: P;
   readonly vehicle: Vehicle;
+  readonly signals: TurnSignals;
   readonly carPose = createPose();
   readonly conePoses: TrackedPose[];
+  /** Only in the city */
+  readonly traffic: Traffic | undefined;
   /** Progress between the last two physics steps, 0 to 1 */
   blend = 0;
 
+  /** Shared with every part, which reads it while it runs */
+  private readonly options: SimOptions;
   private readonly world: RAPIER.World;
   private readonly coneBodies: RAPIER.RigidBody[];
   private pending = 0;
@@ -52,9 +42,19 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
    * @param rapier - initialized Rapier module (`await RAPIER.init()` first)
    * @param setup - car setup
    * @param place - where to drive
+   * @param options - how everything behaves. An empty city by default
    */
-  constructor(rapier: typeof RAPIER, setup: CarSetup, place: P) {
+  constructor(
+    rapier: typeof RAPIER,
+    setup: CarSetup,
+    place: P,
+    options: Readonly<SimOptions> = QUIET_SIM,
+  ) {
     this.place = place;
+    this.options = structuredClone(options);
+    const { car, surfaces, turnSignals, trafficLights } = this.options;
+    if (place instanceof City) place.lights = trafficLights;
+    this.signals = new TurnSignals(turnSignals);
     this.world = new rapier.World({ x: 0, y: -9.81, z: 0 });
     this.world.timestep = STEP;
     this.buildGround(rapier);
@@ -63,18 +63,46 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
     this.vehicle = new Vehicle(
       rapier,
       this.world,
-      this.place.surfaceAt,
+      createSurfaceLookup(this.place.surfaceAt, surfaces),
       this.place.spawn,
+      car,
     );
     this.vehicle.applySetup(setup);
+    this.traffic =
+      place instanceof City
+        ? new Traffic(
+            rapier,
+            this.world,
+            place,
+            this.vehicle.body,
+            this.options,
+          )
+        : undefined;
     // Ray casts only see colliders after one world step
     this.world.step();
     this.reset();
   }
 
+  /**
+   * Changes how things behave while they go on
+   * @param options - replaces all the values of before
+   */
+  configure(options: Readonly<SimOptions>): void {
+    Object.assign(this.options.car, options.car);
+    Object.assign(this.options.surfaces, options.surfaces);
+    Object.assign(this.options.turnSignals, options.turnSignals);
+    Object.assign(this.options.trafficLights, options.trafficLights);
+    Object.assign(this.options.traffic, options.traffic);
+    Object.assign(this.options.pedestrians, options.pedestrians);
+    this.vehicle.refit();
+    this.traffic?.fill();
+  }
+
   /** Car back to the start and cones back in place */
   reset(): void {
     this.vehicle.reset(this.place.spawn);
+    this.signals.off();
+    this.traffic?.makeRoom(this.place.spawn.position);
     this.coneBodies.forEach((body, index) => {
       body.setTranslation(this.place.cones[index], true);
       body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
@@ -110,7 +138,15 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
   step(input: DriverInput): void {
     this.place.advance(STEP);
     this.vehicle.step(STEP, input);
+    this.traffic?.drive(STEP);
     this.world.step();
+    this.traffic?.settle();
+    const { body, forwardSpeed, steerAngle } = this.vehicle;
+    this.signals.advance(STEP, {
+      yawRate: body.angvel().y,
+      forwardSpeed,
+      steerAngle,
+    });
     this.trackPoses();
   }
 

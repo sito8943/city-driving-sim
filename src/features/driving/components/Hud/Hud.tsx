@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { Gauge } from "@/features/driving/components/Gauge";
 import { Pedals } from "@/features/driving/components/Pedals";
+import { SignalArrows } from "@/features/driving/components/SignalArrows";
 import { SpeedSign } from "@/features/driving/components/SpeedSign";
 import { TireGrid } from "@/features/driving/components/TireGrid";
 import type { DrivingGame } from "@/features/driving/game";
@@ -51,11 +52,15 @@ function Hud({ game, signAlert }: HudProps) {
           </ul>
           <Pedals throttle={telemetry.throttle} brake={telemetry.brake} />
         </div>
-        <Gauge
-          rpm={telemetry.rpm}
-          speed={telemetry.speed}
-          gear={telemetry.gear}
-        />
+        <div className="hud-gauge">
+          <Gauge
+            rpm={telemetry.rpm}
+            limiterRpm={telemetry.limiterRpm}
+            speed={telemetry.speed}
+            gear={telemetry.gear}
+          />
+          <SignalArrows signal={telemetry.signal} arrows={telemetry.arrows} />
+        </div>
         {signAlert ? (
           <SpeedSign notice={telemetry.notice} over={telemetry.tooFast} />
         ) : null}

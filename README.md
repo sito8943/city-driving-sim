@@ -43,13 +43,46 @@ Edit `public/car-flags.json` while driving and save: the car changes within a se
 | `creep`                               | An automatic rolls slowly without pedals                  |
 | `reverseOnBrake`                      | The brake reverses an automatic once stopped              |
 | `mirrors`                             | Live mirrors in the driver's seat view                    |
+| `turnSignals`                         | Turn signals and hazard lights                            |
+| `traffic`, `pedestrians`              | Other cars, and people on the sidewalks                   |
 | `signAlert`                           | Advised speed on the dashboard                            |
 
 Wrong names or values are ignored and listed in the browser console.
+
+### Everything else: `game-config.json`
+
+`public/game-config.json` holds the 108 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
+
+| Section         | What it controls                                   | Example                    |
+| --------------- | -------------------------------------------------- | -------------------------- |
+| `graphics`      | Sharpness, draw distances, shadows, sun, fog       | `"peopleDistance": 100`    |
+| `camera`        | Distance, height and opening of the views          | `"distance": 7`            |
+| `controls`      | Pedal speed, gamepad stick                         | `"stickDeadzone": 0.15`    |
+| `dashboard`     | Refresh rate, speed tolerance                      | `"speedTolerance": 5`      |
+| `car`           | Weight, springs, tires, brakes, engine, gears      | `"mass": 1800`             |
+| `surfaces`      | Grip and drag of asphalt, kerb, sidewalk and grass | `"asphaltGrip": 0.6` (wet) |
+| `turnSignals`   | Blink speed, when they cancel                      | `"blinkTime": 0.4`         |
+| `trafficLights` | Seconds of green, amber and all red                | `"green": 8`               |
+| `traffic`       | How many cars, and how people drive them           | `"cars": 80`               |
+| `pedestrians`   | How many people, and how they walk                 | `"people": 200`            |
+
+Units, ranges and the meaning of every number are in the `options.ts` file of each part. Numbers out of range are moved to the closest limit.
+
+The picture loses sharpness on its own when a device cannot reach `targetFps`, and gets it back when it can. For a fixed sharpness, set `minPixelRatio` and `maxPixelRatio` to the same number.
 
 ## Roadmap
 
 1. Car and test track (done)
 2. Small city: blocks, traffic lights, signs (done)
-3. Traffic and pedestrians
-4. Road rules, missions, cockpit, sound, weather, steering wheel
+3. Traffic and pedestrians (done)
+4. Sound: engine, tires, wind, turn signals, other cars
+5. Drivers of different levels, mixed in traffic. How many of each is set in `game-config.json`
+   - Rookie: slow and unsure, big gaps, late and hard braking, forgets signals, takes long to go at a green light
+   - Normal: today's drivers
+   - Skilled: smooth, looks far ahead, keeps the flow
+   - Reckless: too fast, too close, jumps the amber light, cuts in
+6. Road rules and police. Breaking a rule costs nothing by itself: penalties come at the end, and only if the authorities caught you. They also go after reckless drivers
+7. Weather and night
+8. Steering wheel and pedals
+
+Backlog, not planned yet: missions (driving test, taxi, deliveries).

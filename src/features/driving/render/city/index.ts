@@ -5,11 +5,16 @@ import type { City } from "@/features/driving/sim";
 import { createBuildings } from "./buildings";
 import {
   createLamps,
+  createNamePlates,
+  createRoadMarks,
   createSigns,
   createTrees,
   TrafficLights,
 } from "./furniture";
 import { createGround } from "./ground";
+
+/** Later than the walls, which hide most of the ground */
+const GROUND_ORDER = 1;
 
 /**
  * Draws the city
@@ -19,11 +24,15 @@ import { createGround } from "./ground";
 export const createCity = (city: City): { root: Group; update: () => void } => {
   const root = new Group();
   const lights = new TrafficLights(city);
+  const ground = createGround(city);
+  for (const part of ground.children) part.renderOrder = GROUND_ORDER;
   root.add(
-    createGround(city),
+    ground,
     createBuildings(city.buildings),
     createLamps(city.lamps),
     createSigns(city),
+    createNamePlates(city),
+    createRoadMarks(city),
     createTrees(city.trees),
     lights.root,
   );

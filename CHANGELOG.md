@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.3.0 - 2027-01-01
+
+### Features
+
+- Turn signals that cancel after the turn, and hazard lights: keys Z, X and H, or the D-pad (`3bf36b3`)
+- Traffic in the city: cars that keep their lane and obey limits, lights and stop signs (`f96ab0c`)
+- Other drivers brake softly and no harder than they need to, and their cars dip and lean on the suspension (`91b0e90`)
+- People who walk on the sidewalks and use the crossings. Cars let them pass (`f96ab0c`)
+- Collisions with other cars, which slide, stop and turn on their hazard lights (`f96ab0c`)
+- `game-config.json`: 108 numbers of the car, traffic, lights, graphics and controls that change live, without a build (`af5dc98`)
+- Sharpness that adapts to the device to keep 60 pictures per second (`af5dc98`)
+- Pedestrian crossing signs, street name plates, lane arrows and STOP painted on the road (`3bf36b3`)
+
+### Performance
+
+- Cars, people, trees, lamps and signs out of sight are not drawn: half the triangles in the city (`af5dc98`)
+- Ground and sky are drawn last, so the GPU skips what buildings hide (`af5dc98`)
+- While paused, 4 pictures per second instead of 60 (`af5dc98`)
+
+### Fixes
+
+- Cars no longer drive through speed limit signs (`3bf36b3`)
+
 ## 0.2.0 - 2027-01-01
 
 ### Features

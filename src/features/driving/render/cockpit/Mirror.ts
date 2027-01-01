@@ -30,7 +30,7 @@ type MirrorOptions = {
 /** Mirror glass facing +Z, showing what is behind the car */
 export class Mirror {
   readonly root = new Group();
-  private readonly camera: PerspectiveCamera;
+  readonly camera: PerspectiveCamera;
   private readonly target: WebGLRenderTarget;
   private readonly glass: MeshBasicMaterial;
   private readonly options: MirrorOptions;
@@ -67,13 +67,8 @@ export class Mirror {
     this.glass.needsUpdate = true;
   }
 
-  /**
-   * Draws what is behind. The cockpit must be hidden while it runs
-   * @param renderer - renderer to use
-   * @param scene - whole scene
-   * @param car - car model, already placed for this frame
-   */
-  render(renderer: WebGLRenderer, scene: Scene, car: Object3D): void {
+  /** @param car - car model, already placed for this frame */
+  follow(car: Object3D): void {
     const { from, towards } = this.options;
     const { camera } = this;
     camera.position.copy(from).applyQuaternion(car.quaternion);
@@ -81,8 +76,16 @@ export class Mirror {
     camera.up.set(0, 1, 0).applyQuaternion(car.quaternion);
     this.look.copy(towards).applyQuaternion(car.quaternion);
     camera.lookAt(this.look.add(camera.position));
+  }
+
+  /**
+   * Draws what is behind. The cockpit must be hidden while it runs
+   * @param renderer - renderer to use
+   * @param scene - whole scene
+   */
+  render(renderer: WebGLRenderer, scene: Scene): void {
     renderer.setRenderTarget(this.target);
-    renderer.render(scene, camera);
+    renderer.render(scene, this.camera);
     renderer.setRenderTarget(null);
   }
 

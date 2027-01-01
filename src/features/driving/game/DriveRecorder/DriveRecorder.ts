@@ -10,7 +10,10 @@ export class DriveRecorder {
    * @param type - kind of entry
    * @param entry - values to keep
    */
-  add(type: "flags" | "key" | "state", entry: Record<string, unknown>): void {
+  add(
+    type: "config" | "flags" | "key" | "state",
+    entry: Record<string, unknown>,
+  ): void {
     const t = (Date.now() - this.started) / 1000;
     this.lines.push(
       JSON.stringify({ t, type, ...entry }, (_, value: unknown) =>

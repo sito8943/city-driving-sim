@@ -4,9 +4,6 @@ import type { CarFlags } from "./types";
 
 export const FLAGS_URL = `${import.meta.env.BASE_URL}car-flags.json`;
 
-/** Time between reads (ms): quick while developing, gentle once published */
-export const FLAGS_INTERVAL = import.meta.env.DEV ? 1000 : 60_000;
-
 export const STOCK_FLAGS: CarFlags = {
   features: {
     ...STOCK_FEATURES,
@@ -16,6 +13,9 @@ export const STOCK_FLAGS: CarFlags = {
     reverseOnBrake: true,
     signAlert: true,
     mirrors: true,
+    turnSignals: true,
+    traffic: true,
+    pedestrians: true,
   },
   tuning: STOCK_TUNING,
   setup: {},

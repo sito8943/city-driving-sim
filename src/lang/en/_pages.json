@@ -12,7 +12,7 @@
   "pause": {
     "welcome": "City Driving Sim",
     "title": "Paused",
-    "intro": "Drive in the city, with traffic lights, stop signs and limits of 30 and 50. Or get to know the car on the test track.",
+    "intro": "Drive in the city, among traffic and people, with traffic lights, stop signs and limits of 30 and 50. Or get to know the car on the test track.",
     "gearbox": "Q and E move the lever: R, N and D in automatic, every gear in manual. In manual, reverse is only on the lever.",
     "drive": "Drive",
     "resume": "Resume",
@@ -29,6 +29,8 @@
     "steer": "Steer",
     "handbrake": "Handbrake",
     "shift": "Gear down / up",
+    "signals": "Turn signal left / right",
+    "hazard": "Hazard lights",
     "camera": "Change camera",
     "tuning": "Car setup",
     "reset": "Back to start",

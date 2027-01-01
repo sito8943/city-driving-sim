@@ -8,7 +8,10 @@
     "creep": true,
     "reverseOnBrake": true,
     "signAlert": true,
-    "mirrors": true
+    "mirrors": true,
+    "turnSignals": true,
+    "traffic": true,
+    "pedestrians": true
   },
   "tuning": {
     "steerRate": 1.6,

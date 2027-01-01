@@ -18,6 +18,7 @@ import {
   GameStatus,
   useCarFlags,
   useDrivingGame,
+  useGameConfig,
 } from "@/features/driving/hooks";
 import {
   loadPlace,
@@ -36,6 +37,7 @@ function DrivePage() {
   const [setup, setSetup] = useState(loadSetup);
   const [place, setPlace] = useState(loadPlace);
   const flags = useCarFlags();
+  const config = useGameConfig();
   const carSetup = useMemo(() => withFlags(setup, flags), [setup, flags]);
   const [paused, setPaused] = useState(true);
   const [hasDriven, setHasDriven] = useState(false);
@@ -48,6 +50,7 @@ function DrivePage() {
     place,
     setup: carSetup,
     flags,
+    config,
     paused,
     onPause: pause,
     onToggleTuning: toggleTuning,

@@ -9,11 +9,7 @@ import {
   SRGBColorSpace,
 } from "three";
 
-import {
-  LIMITER_RPM,
-  SignKind,
-  type SpeedNotice,
-} from "@/features/driving/sim";
+import { SignKind, type SpeedNotice } from "@/features/driving/sim";
 
 import { CLUSTER } from "./constants";
 import type { DashboardReadings } from "./types";
@@ -32,6 +28,8 @@ const SPEED = { x: 1030, max: 220, step: 20, unit: "km/h" };
 const INK = "#eef2f6";
 const MUTED = "#8b95a1";
 const AMBER = "#ffae2b";
+const GREEN = "#2fd46f";
+const UNLIT = "#2a3038";
 const BLINK = 350;
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
@@ -46,10 +44,11 @@ export class InstrumentPanel {
   private readonly face: HTMLCanvasElement;
   private readonly needles: { revs: Group; speed: Group };
   private shown = "";
+  /** Red zone painted on the dial */
+  private limiterRpm = 0;
 
   constructor() {
     this.face = this.createCanvas().canvas;
-    this.drawFace();
     this.context = this.createCanvas();
     this.texture = new CanvasTexture(this.context.canvas);
     this.texture.colorSpace = SRGBColorSpace;
@@ -78,12 +77,14 @@ export class InstrumentPanel {
     const lit =
       !readings.tooFast || Math.floor(performance.now() / BLINK) % 2 === 0;
     const shown = JSON.stringify([
+      readings.limiterRpm,
       readings.gear,
       Math.round(readings.speed),
       readings.abs,
       readings.tractionControl,
       readings.stability,
       readings.handbrake,
+      readings.arrows,
       readings.notice?.kmh,
       readings.notice?.kind,
       lit,
@@ -91,6 +92,8 @@ export class InstrumentPanel {
     // Uploading the picture is slow, so only when something on it changes
     if (shown === this.shown) return;
     this.shown = shown;
+    if (readings.limiterRpm !== this.limiterRpm)
+      this.drawFace(readings.limiterRpm);
     this.draw(readings, lit);
     this.texture.needsUpdate = true;
   }
@@ -132,7 +135,8 @@ export class InstrumentPanel {
     needle.rotation.z = radians(degrees);
   }
 
-  private drawFace(): void {
+  private drawFace(limiterRpm: number): void {
+    this.limiterRpm = limiterRpm;
     const context = this.face.getContext("2d");
     if (!context) return;
     context.fillStyle = "#07090b";
@@ -149,7 +153,8 @@ export class InstrumentPanel {
         context.stroke();
       };
       ring(0, max, "#3a424c");
-      if (dial === REVS) ring(LIMITER_RPM / 1000 - 0.5, max, "#e0342b");
+      if (dial === REVS)
+        ring(Math.min(max, limiterRpm / 1000 - 0.5), max, "#e0342b");
 
       for (let value = 0; value <= max; value += step / 2) {
         const big = value % step === 0;
@@ -193,6 +198,8 @@ export class InstrumentPanel {
       330,
     );
 
+    this.drawArrow(-1, readings.arrows.left);
+    this.drawArrow(1, readings.arrows.right);
     if (notice && lit) this.drawNotice(notice, readings.tooFast);
 
     const lights: Array<[string, boolean]> = [
@@ -203,9 +210,25 @@ export class InstrumentPanel {
     ];
     context.font = "bold 32px Arial, sans-serif";
     lights.forEach(([label, on], index) => {
-      context.fillStyle = on ? AMBER : "#2a3038";
+      context.fillStyle = on ? AMBER : UNLIT;
       context.fillText(label, middle + (index - 1.5) * 84, 438);
     });
+  }
+
+  /** @param side - where it points: -1 left, 1 right */
+  private drawArrow(side: 1 | -1, on: boolean): void {
+    const { context } = this;
+    const at = (x: number) => WIDTH / 2 + side * x;
+    context.fillStyle = on ? GREEN : UNLIT;
+    context.beginPath();
+    context.moveTo(at(186), 196);
+    context.lineTo(at(148), 160);
+    context.lineTo(at(148), 182);
+    context.lineTo(at(118), 182);
+    context.lineTo(at(118), 210);
+    context.lineTo(at(148), 210);
+    context.lineTo(at(148), 232);
+    context.fill();
   }
 
   /** Blue square for an advised speed, red ring for a limit */
