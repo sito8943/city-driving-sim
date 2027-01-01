@@ -13,6 +13,7 @@ export {
 export { SurfaceKind } from "./types";
 export type {
   Barrier,
+  CornerSign,
   Ramp,
   Rect,
   Surface,

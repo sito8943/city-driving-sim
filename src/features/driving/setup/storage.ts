@@ -7,45 +7,47 @@ import {
 } from "@/features/driving/sim";
 import { fromLocalObject, toLocal } from "@/shared/lib/storage";
 
-import { SETTING_RANGES, SETUP_STORAGE_KEY } from "./constants";
+import { AIDS, SETTING_RANGES, SETUP_STORAGE_KEY } from "./constants";
 import type { NumericSetting } from "./types";
 
-const pick = <T>(options: readonly T[], value: unknown, fallback: T): T =>
-  options.find((option) => option === value) ?? fallback;
+/**
+ * Keeps only what is safe to simulate: unknown or wrong values are left out and
+ * numbers are brought into range.
+ * @param raw - anything
+ */
+export const readSetup = (raw: unknown): Partial<CarSetup> => {
+  if (typeof raw !== "object" || raw === null) return {};
+  const values = raw as Partial<Record<keyof CarSetup, unknown>>;
+  const setup: Partial<CarSetup> = {};
+  const layout = Object.values(DriveLayout).find((v) => v === values.layout);
+  const gearbox = Object.values(GearboxMode).find((v) => v === values.gearbox);
+  if (layout) setup.layout = layout;
+  if (gearbox) setup.gearbox = gearbox;
+  for (const key of AIDS) {
+    const value = values[key];
+    if (typeof value === "boolean") setup[key] = value;
+  }
+  for (const key of Object.keys(SETTING_RANGES) as NumericSetting[]) {
+    const value = values[key];
+    const { min, max } = SETTING_RANGES[key];
+    if (typeof value === "number" && Number.isFinite(value))
+      setup[key] = clamp(value, min, max);
+  }
+  return setup;
+};
 
 /**
  * Stored setup. Missing, damaged or out-of-range values fall back to stock.
  * @returns a setup that is safe to simulate
  */
 export const loadSetup = (): CarSetup => {
-  let stored: Partial<Record<keyof CarSetup, unknown>> = {};
+  let stored: unknown;
   try {
-    stored = fromLocalObject<typeof stored>(SETUP_STORAGE_KEY) ?? {};
+    stored = fromLocalObject(SETUP_STORAGE_KEY);
   } catch (error) {
     console.warn("Stored car setup could not be read", error);
   }
-  const setup: CarSetup = {
-    ...STOCK_SETUP,
-    layout: pick(Object.values(DriveLayout), stored.layout, STOCK_SETUP.layout),
-    gearbox: pick(
-      Object.values(GearboxMode),
-      stored.gearbox,
-      STOCK_SETUP.gearbox,
-    ),
-    abs: pick([true, false], stored.abs, STOCK_SETUP.abs),
-    tractionControl: pick(
-      [true, false],
-      stored.tractionControl,
-      STOCK_SETUP.tractionControl,
-    ),
-  };
-  for (const key of Object.keys(SETTING_RANGES) as NumericSetting[]) {
-    const value = stored[key];
-    const { min, max } = SETTING_RANGES[key];
-    if (typeof value === "number" && Number.isFinite(value))
-      setup[key] = clamp(value, min, max);
-  }
-  return setup;
+  return { ...STOCK_SETUP, ...readSetup(stored) };
 };
 
 /** @param setup - setup to keep for the next visit */

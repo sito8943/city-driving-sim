@@ -15,6 +15,7 @@ export class InputManager {
   private readonly held = new Set<KeyAction>();
   private readonly pressedButtons = new Set<number>();
   private readonly onCommand: (command: DriverCommand) => void;
+  private readonly onKey: (key: string, down: boolean) => void;
   private readonly state: DriverInput = {
     throttle: 0,
     brake: 0,
@@ -24,11 +25,23 @@ export class InputManager {
   /** Off while a dialog is open, so its keys do not drive the car */
   enabled = true;
 
-  constructor(onCommand: (command: DriverCommand) => void) {
+  /**
+   * @param onCommand - runs on one-time actions: shift, reset, camera...
+   * @param onKey - told about every game key, for the drive log
+   */
+  constructor(
+    onCommand: (command: DriverCommand) => void,
+    onKey: (key: string, down: boolean) => void,
+  ) {
     this.onCommand = onCommand;
+    this.onKey = onKey;
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
     window.addEventListener("blur", this.release);
+  }
+
+  get heldActions(): KeyAction[] {
+    return [...this.held];
   }
 
   dispose(): void {
@@ -83,6 +96,7 @@ export class InputManager {
     const binding = KEYS[event.code];
     if (!binding) return;
     event.preventDefault();
+    if (!event.repeat) this.onKey(event.code, true);
     if ("command" in binding) {
       if (!event.repeat) this.onCommand(binding.command);
     } else this.held.add(binding.hold);
@@ -90,7 +104,9 @@ export class InputManager {
 
   private readonly onKeyUp = (event: KeyboardEvent): void => {
     const binding = KEYS[event.code];
-    if (binding && "hold" in binding) this.held.delete(binding.hold);
+    if (!binding) return;
+    if (this.enabled) this.onKey(event.code, false);
+    if ("hold" in binding) this.held.delete(binding.hold);
   };
 
   private readGamepad(): DriverInput {

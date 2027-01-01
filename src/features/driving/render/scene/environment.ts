@@ -35,6 +35,7 @@ import {
 } from "@/features/driving/sim";
 
 import { ribbon, seededRandom } from "./geometry";
+import { createSigns } from "./signs";
 import { kerbTexture, speckledTexture } from "./textures";
 
 const UP = new Vector3(0, 1, 0);
@@ -235,6 +236,7 @@ export const createEnvironment = (track: Track): Group => {
     ground,
     createRoads(track),
     createBarriers(track),
+    createSigns(track.signs),
     createTrees(track),
   );
   return group;

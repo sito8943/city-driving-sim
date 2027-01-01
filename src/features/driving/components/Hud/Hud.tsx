@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { Gauge } from "@/features/driving/components/Gauge";
 import { Pedals } from "@/features/driving/components/Pedals";
+import { SpeedSign } from "@/features/driving/components/SpeedSign";
 import { TireGrid } from "@/features/driving/components/TireGrid";
 import type { DrivingGame } from "@/features/driving/game";
 
@@ -10,13 +11,21 @@ import "./styles.css";
 
 const formatG = (value: number) => Math.abs(value).toFixed(2);
 
+type HudProps = {
+  game: DrivingGame;
+  /** Show the advised speed next to the speedometer */
+  signAlert: boolean;
+};
+
 /** Live dashboard over the 3D view */
-function Hud({ game }: { game: DrivingGame }) {
+function Hud({ game, signAlert }: HudProps) {
   const { t } = useTranslation();
   const telemetry = useSyncExternalStore(game.subscribe, game.getTelemetry);
+  if (telemetry.inside) return null;
   const lights = [
     { key: "abs", on: telemetry.abs },
     { key: "tractionControl", on: telemetry.tractionControl },
+    { key: "stability", on: telemetry.stability },
     { key: "handbrake", on: telemetry.handbrake },
   ] as const;
 
@@ -47,6 +56,12 @@ function Hud({ game }: { game: DrivingGame }) {
           speed={telemetry.speed}
           gear={telemetry.gear}
         />
+        {signAlert ? (
+          <SpeedSign
+            advised={telemetry.sign?.advisedKmh}
+            over={telemetry.tooFast}
+          />
+        ) : null}
       </section>
     </div>
   );

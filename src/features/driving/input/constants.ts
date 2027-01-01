@@ -35,6 +35,9 @@ export const PAD_BUTTONS = {
 
 export const STICK_DEADZONE = 0.08;
 
+/** Slowest speed that counts as moving for the reverse assist (m/s) */
+export const ALMOST_STOPPED = 0.7;
+
 /** Pedal travel per second */
 export const PEDAL_RATE = { press: 3.5, release: 8 };
 
@@ -42,6 +45,7 @@ export const PEDAL_RATE = { press: 3.5, release: 8 };
 export const CONTROL_HINTS = [
   ["throttle", "W / ↑"],
   ["brake", "S / ↓"],
+  ["reverse", "S / ↓"],
   ["steer", "A D / ← →"],
   ["handbrake", "Space"],
   ["shift", "Q / E"],

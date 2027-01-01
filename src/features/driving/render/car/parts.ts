@@ -6,6 +6,7 @@ import {
   Float32BufferAttribute,
   Group,
   Mesh,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   Path,
   Shape,
@@ -15,6 +16,18 @@ import {
 } from "three";
 
 import { WHEEL_RADIUS, WHEEL_WIDTH, WHEELBASE } from "@/features/driving/sim";
+
+/** Wheelbase center behind the center of mass (m) */
+export const BODY_SHIFT = -0.26;
+
+export const createPaint = (): MeshPhysicalMaterial =>
+  new MeshPhysicalMaterial({
+    color: 0x9c1c24,
+    metalness: 0.35,
+    roughness: 0.38,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.12,
+  });
 
 /** Body width (m). Side views below are [z, y] with z = 0 between the axles */
 const WIDTH = 1.74;
@@ -71,6 +84,28 @@ export const lowerBodyGeometry = (): BufferGeometry => {
   });
   geometry.rotateY(-Math.PI / 2);
   geometry.translate(WIDTH / 2 - BEVEL, 0, 0);
+  return geometry;
+};
+
+/** The part of the body a driver sees through the windscreen */
+export const bonnetGeometry = (): BufferGeometry => {
+  const body = lowerBodyGeometry();
+  const { position } = body.attributes;
+  const kept: number[] = [];
+  for (let index = 0; index < position.count; index += 3) {
+    const corners = [index, index + 1, index + 2];
+    if (corners.some((corner) => position.getZ(corner) < 0.95)) continue;
+    for (const corner of corners)
+      kept.push(
+        position.getX(corner),
+        position.getY(corner),
+        position.getZ(corner),
+      );
+  }
+  body.dispose();
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(kept, 3));
+  geometry.computeVertexNormals();
   return geometry;
 };
 

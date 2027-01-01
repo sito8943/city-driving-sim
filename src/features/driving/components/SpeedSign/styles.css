@@ -1,0 +1,31 @@
+@reference "@/styles/global.css";
+
+.speed-sign {
+  @apply flex size-14 items-center justify-center self-start rounded-md border-2 text-2xl font-bold tabular-nums sm:size-10 sm:text-lg;
+  /* Colors of the road sign, the same in every theme */
+  color: #f6f6f2;
+  background-color: #0b4ea2;
+  border-color: #f6f6f2;
+}
+
+.speed-sign.empty {
+  @apply border-border bg-transparent opacity-40;
+}
+
+.speed-sign.over {
+  border-color: var(--color-bg-warning);
+  box-shadow: 0 0 0 3px var(--color-bg-warning);
+  animation: speed-sign-blink 0.7s steps(1) infinite;
+}
+
+@keyframes speed-sign-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .speed-sign.over {
+    animation: none;
+  }
+}

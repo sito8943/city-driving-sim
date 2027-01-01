@@ -13,13 +13,14 @@
     "welcome": "City Driving Sim",
     "title": "En pausa",
     "intro": "Conoce el coche en la pista de pruebas: una vuelta completa, un eslalon, un círculo de derrape, una cuesta y badenes.",
-    "gearbox": "Q y E mueven la palanca. En automático pasan por R, N y D; para ir marcha atrás, detente antes. También funciona con mando.",
+    "gearbox": "Q y E mueven la palanca: R, N y D en automático, todas las marchas en manual. En manual, la marcha atrás solo va con la palanca.",
     "drive": "Conducir",
     "resume": "Continuar"
   },
   "controls": {
     "throttle": "Acelerador",
     "brake": "Freno",
+    "reverse": "Marcha atrás (parado, pulsa otra vez)",
     "steer": "Volante",
     "handbrake": "Freno de mano",
     "shift": "Bajar / subir marcha",
@@ -31,12 +32,14 @@
   "hud": {
     "abs": "ABS",
     "tractionControl": "TC",
+    "stability": "ESC",
     "handbrake": "P",
     "lateral": "En curva",
     "forward": "Acel. / freno"
   },
   "tuning": {
     "title": "Ajustes del coche",
+    "locked": "Lo que está en gris lo fija el archivo car-flags.json.",
     "stock": "Volver a serie",
     "layout": "Ruedas motrices",
     "layouts": {
@@ -49,6 +52,7 @@
     "aids": "Ayudas",
     "abs": "ABS",
     "tractionControl": "Control de tracción",
+    "stability": "Control de estabilidad (ESC)",
     "sections": {
       "tires": "Neumáticos y dirección",
       "suspension": "Suspensión",

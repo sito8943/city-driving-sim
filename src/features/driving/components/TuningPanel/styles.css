@@ -46,6 +46,14 @@
   accent-color: var(--color-text-primary);
 }
 
+.tuning-locked {
+  @apply text-sm text-text-muted;
+}
+
+.tuning-body :disabled {
+  @apply cursor-not-allowed opacity-50;
+}
+
 .tuning-footer {
   @apply border-t border-border px-4 py-3;
 }

@@ -6,13 +6,19 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Button, IconButton, Spinner } from "@sito/ui";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Hud } from "@/features/driving/components/Hud";
+import { KeyDisplay } from "@/features/driving/components/KeyDisplay";
 import { PauseDialog } from "@/features/driving/components/PauseDialog";
 import { TuningPanel } from "@/features/driving/components/TuningPanel";
-import { GameStatus, useDrivingGame } from "@/features/driving/hooks";
+import { withFlags } from "@/features/driving/flags";
+import {
+  GameStatus,
+  useCarFlags,
+  useDrivingGame,
+} from "@/features/driving/hooks";
 import { loadSetup, saveSetup } from "@/features/driving/setup";
 import type { CarSetup } from "@/features/driving/sim";
 
@@ -23,6 +29,8 @@ function DrivePage() {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [setup, setSetup] = useState(loadSetup);
+  const flags = useCarFlags();
+  const carSetup = useMemo(() => withFlags(setup, flags), [setup, flags]);
   const [paused, setPaused] = useState(true);
   const [hasDriven, setHasDriven] = useState(false);
   const [tuning, setTuning] = useState(false);
@@ -31,7 +39,8 @@ function DrivePage() {
   const toggleTuning = useCallback(() => setTuning((open) => !open), []);
   const { game, status } = useDrivingGame({
     canvasRef,
-    setup,
+    setup: carSetup,
+    flags,
     paused,
     onPause: pause,
     onToggleTuning: toggleTuning,
@@ -77,7 +86,8 @@ function DrivePage() {
       ) : null}
       {game ? (
         <>
-          <Hud game={game} />
+          <Hud game={game} signAlert={flags.features.signAlert} />
+          {import.meta.env.DEV ? <KeyDisplay game={game} /> : null}
           <nav
             className="drive-actions"
             aria-label={t("_accessibility:actions")}
@@ -98,6 +108,7 @@ function DrivePage() {
           {tuning ? (
             <TuningPanel
               setup={setup}
+              flags={flags}
               onChange={changeSetup}
               onClose={toggleTuning}
             />

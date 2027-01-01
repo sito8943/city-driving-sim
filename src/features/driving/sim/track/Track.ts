@@ -14,9 +14,12 @@ import {
   SLALOM,
   SURFACES,
 } from "./constants";
+import { findCorners, placeSigns } from "./corners";
 import {
   SurfaceKind,
   type Barrier,
+  type Corner,
+  type CornerSign,
   type Rect,
   type Surface,
   type TrackSample,
@@ -36,12 +39,14 @@ export class Track {
   readonly length: number;
   readonly barriers: Barrier[];
   readonly cones: Vector3[];
+  readonly corners: Corner[];
+  readonly signs: CornerSign[];
   readonly spawn = {
     position: new Vector3(0, 0.02, -60),
     rotation: new Quaternion(),
   };
 
-  private readonly cells = new Map<string, TrackSample[]>();
+  private readonly cells = new Map<string, number[]>();
 
   constructor() {
     const curve = new CatmullRomCurve3(
@@ -59,14 +64,16 @@ export class Track {
         left: new Vector3(tangent.z, 0, -tangent.x),
       };
     });
-    for (const sample of this.samples) {
-      const key = cellKey(sample.point.x, sample.point.z);
+    this.samples.forEach(({ point }, index) => {
+      const key = cellKey(point.x, point.z);
       const cell = this.cells.get(key);
-      if (cell) cell.push(sample);
-      else this.cells.set(key, [sample]);
-    }
+      if (cell) cell.push(index);
+      else this.cells.set(key, [index]);
+    });
     this.barriers = this.createBarriers();
     this.cones = this.createCones();
+    this.corners = findCorners(this.samples);
+    this.signs = placeSigns(this.samples, this.corners);
   }
 
   /**
@@ -76,12 +83,39 @@ export class Track {
    * @returns meters, or Infinity when the lap is over 10 m away
    */
   distanceToCenter(x: number, z: number): number {
-    let best = Infinity;
+    return this.nearest(x, z).distance;
+  }
+
+  /**
+   * The sign a driver has to mind: from where it can be read until its corner
+   * ends. Of two at once, the slower one.
+   * @param position - car position
+   * @param heading - where the car points
+   * @returns the sign, or undefined off the lap or driving the wrong way
+   */
+  signAt(position: Vector3, heading: Vector3): CornerSign | undefined {
+    const { index, distance } = this.nearest(position.x, position.z);
+    if (distance > ROAD_WIDTH) return undefined;
+    const { left } = this.samples[index];
+    if (heading.z * left.x - heading.x * left.z <= 0) return undefined;
+    return this.signs
+      .filter(({ from, to }) => index >= from && index <= to)
+      .sort((one, other) => one.advisedKmh - other.advisedKmh)[0];
+  }
+
+  private nearest(x: number, z: number): { index: number; distance: number } {
+    let index = -1;
+    let distance = Infinity;
     for (let dx = -CELL; dx <= CELL; dx += CELL)
       for (let dz = -CELL; dz <= CELL; dz += CELL)
-        for (const { point } of this.cells.get(cellKey(x + dx, z + dz)) ?? [])
-          best = Math.min(best, Math.hypot(point.x - x, point.z - z));
-    return best;
+        for (const candidate of this.cells.get(cellKey(x + dx, z + dz)) ?? []) {
+          const { point } = this.samples[candidate];
+          const away = Math.hypot(point.x - x, point.z - z);
+          if (away >= distance) continue;
+          index = candidate;
+          distance = away;
+        }
+    return { index, distance };
   }
 
   readonly surfaceAt = (x: number, z: number): Surface => {

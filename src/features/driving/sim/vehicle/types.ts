@@ -27,6 +27,38 @@ export type CarSetup = {
   gearbox: GearboxMode;
   abs: boolean;
   tractionControl: boolean;
+  /** ESC: cuts the throttle when the car turns as tight as it can */
+  stability: boolean;
+};
+
+/** Parts of the car that are not a player choice, switchable while driving */
+export type VehicleFeatures = {
+  /** In a slide the front wheels line up with the road by themselves */
+  selfSteer: boolean;
+  /** Full key asks for less steering angle the faster the car goes */
+  steeringLimit: boolean;
+  /** An automatic rolls slowly when no pedal is pressed */
+  creep: boolean;
+};
+
+/** Numbers behind the steering and the driver aids, changeable while driving */
+export type VehicleTuning = {
+  /** Road wheel speed for a held key when parked (rad/s) */
+  steerRate: number;
+  /** Front slip a held key asks for on top of the turn, 1 = peak grip */
+  steerSlip: number;
+  /** Share of a slide the front wheels follow by themselves */
+  selfSteer: number;
+  /** Rear slip angle where that starts (rad) */
+  selfSteerFree: number;
+  /** Slip ratio where ABS steps in */
+  absSlip: number;
+  /** Slip ratio where traction control steps in */
+  tractionSlip: number;
+  /** Front grip in use where ESC starts cutting the throttle, 1 = all */
+  stabilityStart: number;
+  /** Front grip in use where ESC cuts it fully */
+  stabilityFull: number;
 };
 
 export type DriverInput = {

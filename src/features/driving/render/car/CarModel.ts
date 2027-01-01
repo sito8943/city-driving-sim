@@ -16,15 +16,14 @@ import {
 
 import {
   beam,
+  BODY_SHIFT,
   CABIN,
   cabinGeometry,
+  createPaint,
   createWheel,
   lowerBodyGeometry,
   quads,
 } from "./parts";
-
-/** Wheelbase center behind the center of mass (m) */
-const BODY_SHIFT = -0.26;
 
 const along = (from: Vector3, to: Vector3, share: number) =>
   new Vector3().lerpVectors(from, to, share);
@@ -32,6 +31,8 @@ const along = (from: Vector3, to: Vector3, share: number) =>
 /** Hatchback built from simple shapes. Its origin is the center of mass */
 export class CarModel {
   readonly root = new Group();
+  /** Everything a driver sits inside of: hidden in the cockpit view */
+  private readonly shell = new Group();
   private readonly wheels: Array<{ steer: Group; roll: Group }>;
   private readonly brakeLight = new MeshStandardMaterial({
     color: 0x8d0f14,
@@ -46,10 +47,9 @@ export class CarModel {
   });
 
   constructor(wheels: readonly WheelState[]) {
-    const shell = new Group();
-    shell.position.set(0, -MASS_HEIGHT, BODY_SHIFT);
-    this.buildShell(shell);
-    this.root.add(shell);
+    this.shell.position.set(0, -MASS_HEIGHT, BODY_SHIFT);
+    this.buildShell(this.shell);
+    this.root.add(this.shell);
     this.wheels = wheels.map(({ left }) => {
       const steer = new Group();
       const roll = createWheel(left);
@@ -57,6 +57,10 @@ export class CarModel {
       this.root.add(steer);
       return { steer, roll };
     });
+  }
+
+  set shellVisible(visible: boolean) {
+    this.shell.visible = visible;
   }
 
   /**
@@ -92,13 +96,7 @@ export class CarModel {
   }
 
   private buildShell(shell: Group): void {
-    const paint = new MeshPhysicalMaterial({
-      color: 0x9c1c24,
-      metalness: 0.35,
-      roughness: 0.38,
-      clearcoat: 0.8,
-      clearcoatRoughness: 0.12,
-    });
+    const paint = createPaint();
     const glass = new MeshPhysicalMaterial({
       color: 0x0c1116,
       metalness: 0.2,

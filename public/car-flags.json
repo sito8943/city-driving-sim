@@ -1,0 +1,24 @@
+{
+  "features": {
+    "abs": true,
+    "tractionControl": true,
+    "stability": true,
+    "selfSteer": true,
+    "steeringLimit": true,
+    "creep": true,
+    "reverseOnBrake": true,
+    "signAlert": true,
+    "mirrors": true
+  },
+  "tuning": {
+    "steerRate": 1.6,
+    "steerSlip": 0.5,
+    "selfSteer": 1,
+    "selfSteerFree": 0.06,
+    "absSlip": 0.1,
+    "tractionSlip": 0.12,
+    "stabilityStart": 0.7,
+    "stabilityFull": 1
+  },
+  "setup": {}
+}

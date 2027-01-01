@@ -1,6 +1,12 @@
 import RAPIER from "@dimforge/rapier3d-compat";
+import { Vector3 } from "three";
 
-import { DriverCommand, InputManager } from "@/features/driving/input";
+import { STOCK_FLAGS, type CarFlags } from "@/features/driving/flags";
+import {
+  DriverCommand,
+  InputManager,
+  ReverseAssist,
+} from "@/features/driving/input";
 import { SceneRenderer } from "@/features/driving/render";
 import {
   DrivingSim,
@@ -8,7 +14,12 @@ import {
   type DriverInput,
 } from "@/features/driving/sim";
 
-import { IDLE_TELEMETRY, TELEMETRY_INTERVAL } from "./constants";
+import { DriveRecorder } from "./DriveRecorder";
+import {
+  IDLE_TELEMETRY,
+  SPEED_TOLERANCE,
+  TELEMETRY_INTERVAL,
+} from "./constants";
 import type { GameHandlers, GameOptions, Telemetry } from "./types";
 
 /** Runs input, physics and drawing. React only sees the telemetry */
@@ -16,9 +27,16 @@ export class DrivingGame {
   private readonly sim: DrivingSim;
   private readonly renderer: SceneRenderer;
   private readonly input: InputManager;
+  private readonly reverseAssist = new ReverseAssist();
   private readonly handlers: GameHandlers;
+  /** Development only: there is no server to keep the log otherwise */
+  private readonly recorder = import.meta.env.DEV
+    ? new DriveRecorder()
+    : undefined;
   private readonly resizeObserver: ResizeObserver;
   private readonly listeners = new Set<() => void>();
+  private readonly heading = new Vector3();
+  private flags = STOCK_FLAGS;
   private telemetry = IDLE_TELEMETRY;
   private frame = 0;
   private lastTime = 0;
@@ -39,7 +57,9 @@ export class DrivingGame {
     this.handlers = handlers;
     this.sim = new DrivingSim(RAPIER, setup);
     this.renderer = new SceneRenderer(canvas, this.sim);
-    this.input = new InputManager(this.onCommand);
+    this.input = new InputManager(this.onCommand, (key, down) =>
+      this.recorder?.add("key", { key, down }),
+    );
     this.resizeObserver = new ResizeObserver(() =>
       this.renderer.resize(canvas.clientWidth, canvas.clientHeight),
     );
@@ -52,6 +72,7 @@ export class DrivingGame {
     cancelAnimationFrame(this.frame);
     this.resizeObserver.disconnect();
     this.input.dispose();
+    this.recorder?.dispose();
     this.renderer.dispose();
     this.sim.dispose();
     this.listeners.clear();
@@ -72,6 +93,14 @@ export class DrivingGame {
 
   applySetup(setup: CarSetup): void {
     this.sim.vehicle.applySetup(setup);
+  }
+
+  /** Switches parts of the car while it drives */
+  applyFlags(flags: CarFlags): void {
+    this.flags = flags;
+    this.sim.vehicle.features = flags.features;
+    this.sim.vehicle.tuning = flags.tuning;
+    this.recorder?.add("flags", flags);
   }
 
   reset(): void {
@@ -118,21 +147,51 @@ export class DrivingGame {
       Math.max(0, (time - (this.lastTime || time)) / 1000),
     );
     this.lastTime = time;
-    const input = this.input.read(elapsed);
+    const pressed = this.input.read(elapsed);
+    const input = this.flags.features.reverseOnBrake
+      ? this.reverseAssist.apply(pressed, this.sim.vehicle)
+      : pressed;
     if (!this.paused) this.sim.advance(elapsed, input);
-    this.renderer.render(this.sim, input.brake > 0.02, elapsed);
+    this.renderer.render(this.sim, {
+      braking: input.brake > 0.02,
+      elapsed,
+      readings: this.telemetry,
+      mirrors: this.flags.features.mirrors,
+    });
 
     this.sinceTelemetry += elapsed;
     if (this.paused || this.sinceTelemetry < TELEMETRY_INTERVAL) return;
     this.sinceTelemetry = 0;
     this.telemetry = this.readTelemetry(input);
+    this.record(input);
     for (const listener of this.listeners) listener();
   };
 
+  private record(input: DriverInput): void {
+    const { vehicle, carPose, track } = this.sim;
+    const { x, z } = carPose.position;
+    this.recorder?.add("state", {
+      ...this.telemetry,
+      steer: input.steer,
+      steerAngle: (vehicle.steerAngle * 180) / Math.PI,
+      yawRate: (vehicle.body.angvel().y * 180) / Math.PI,
+      x,
+      z,
+      surface: track.surfaceAt(x, z).kind,
+      fromCenter: Math.min(999, track.distanceToCenter(x, z)),
+      setup: vehicle.setup,
+    });
+  }
+
   private readTelemetry(input: DriverInput): Telemetry {
-    const { vehicle } = this.sim;
+    const { vehicle, carPose, track } = this.sim;
+    this.heading.set(0, 0, 1).applyQuaternion(carPose.rotation);
+    const speed = Math.abs(vehicle.forwardSpeed) * 3.6;
+    const sign = this.flags.features.signAlert
+      ? track.signAt(carPose.position, this.heading)
+      : undefined;
     return {
-      speed: Math.abs(vehicle.forwardSpeed) * 3.6,
+      speed,
       rpm: vehicle.powertrain.rpm,
       gear: vehicle.powertrain.gear,
       throttle: input.throttle,
@@ -140,8 +199,13 @@ export class DrivingGame {
       handbrake: input.handbrake > 0.1,
       abs: vehicle.absActive,
       tractionControl: vehicle.tractionActive,
+      stability: vehicle.stabilityActive,
+      sign,
+      tooFast: !!sign && speed > sign.advisedKmh + SPEED_TOLERANCE,
+      inside: this.renderer.chaseCamera.inside,
       lateralG: vehicle.acceleration.left,
       forwardG: vehicle.acceleration.forward,
+      held: this.input.heldActions,
       wheels: vehicle.wheels.map(({ load, slide }) => ({ load, slide })),
     };
   }

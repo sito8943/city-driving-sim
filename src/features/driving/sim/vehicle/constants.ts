@@ -1,6 +1,11 @@
 import { GearboxMode } from "@/features/driving/sim/powertrain/types";
 
-import { DriveLayout, type CarSetup } from "./types";
+import {
+  DriveLayout,
+  type CarSetup,
+  type VehicleFeatures,
+  type VehicleTuning,
+} from "./types";
 
 export const GRAVITY = 9.81;
 
@@ -44,12 +49,12 @@ export const AIR_DRAG = 0.5 * 1.2 * 0.64;
 
 export const MAX_STEER = (36 * Math.PI) / 180;
 
-/** Slip ratio where ABS and traction control step in */
-export const ABS_SLIP = 0.1;
-export const TRACTION_SLIP = 0.12;
-/** How fast they change brake pressure and throttle (1/s) */
+/** How fast ABS and traction control change brake pressure and throttle (1/s) */
 export const ABS_RATE = 16;
 export const TRACTION_RATE = 5;
+
+/** Stability control is off below this speed (m/s), at full strength from twice this speed */
+export const STABILITY_MIN_SPEED = 6;
 
 /** Tire and gearbox updates per physics step: wheel spin is a stiff problem */
 export const WHEEL_SUBSTEPS = 8;
@@ -67,4 +72,27 @@ export const STOCK_SETUP: CarSetup = {
   gearbox: GearboxMode.Automatic,
   abs: true,
   tractionControl: true,
+  stability: true,
+};
+
+export const STOCK_FEATURES: VehicleFeatures = {
+  selfSteer: true,
+  steeringLimit: true,
+  creep: true,
+};
+
+/**
+ * Faster steering feels quicker but misses more slalom cones and tight corners
+ * on a keyboard. Stability control only cuts the throttle: braking took grip
+ * away from turning and did not keep the car closer to its line.
+ */
+export const STOCK_TUNING: VehicleTuning = {
+  steerRate: 1.6,
+  steerSlip: 0.5,
+  selfSteer: 1,
+  selfSteerFree: 0.06,
+  absSlip: 0.1,
+  tractionSlip: 0.12,
+  stabilityStart: 0.7,
+  stabilityFull: 1,
 };

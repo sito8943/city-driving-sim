@@ -29,6 +29,9 @@ export const CLUTCH_CAPACITY = 420;
 /** Torque that lets an automatic creep forward at idle (Nm) */
 export const CREEP_TORQUE = 16;
 
+/** Fastest roll that still lets R or D engage (m/s), just above idle creep */
+export const ENGAGE_SPEED = 2.5;
+
 export const SHIFT_TIME = 0.22;
 /** Pause between automatic shifts, so it does not hunt (s) */
 export const SHIFT_COOLDOWN = 0.9;

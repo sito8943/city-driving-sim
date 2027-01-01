@@ -6,4 +6,6 @@ export type TrackedPose = {
   rotation: Quaternion;
   lastPosition: Vector3;
   lastRotation: Quaternion;
+  /** Asleep and already read, so there is nothing new to ask the engine */
+  settled: boolean;
 };

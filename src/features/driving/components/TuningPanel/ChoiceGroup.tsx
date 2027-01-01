@@ -4,6 +4,7 @@ type ChoiceGroupProps<T extends string> = {
   label: string;
   value: T;
   options: ReadonlyArray<{ value: T; label: string }>;
+  disabled: boolean;
   onChange: (value: T) => void;
 };
 
@@ -12,6 +13,7 @@ export function ChoiceGroup<T extends string>({
   label,
   value,
   options,
+  disabled,
   onChange,
 }: ChoiceGroupProps<T>) {
   return (
@@ -22,6 +24,7 @@ export function ChoiceGroup<T extends string>({
           <Button
             key={option.value}
             size="sm"
+            disabled={disabled}
             color="primary"
             variant={option.value === value ? "submit" : "outlined"}
             aria-pressed={option.value === value}

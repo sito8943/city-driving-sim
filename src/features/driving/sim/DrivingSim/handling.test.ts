@@ -2,6 +2,7 @@
 import { Quaternion, Vector3 } from "three";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import type { DrivingSim } from "@/features/driving/sim";
 import { HILL } from "@/features/driving/sim/track";
 import {
   createSim,
@@ -33,6 +34,52 @@ describe("handling", () => {
     expect(sim.vehicle.acceleration.left).toBeGreaterThan(0.8);
     expect(sim.vehicle.acceleration.left).toBeLessThan(1.05);
     expect(outsideWheel.load).toBeGreaterThan(insideWheel.load * 1.5);
+  });
+
+  it("switches features and tuning while driving", () => {
+    const steerAfter = (change: (sim: DrivingSim) => void) => {
+      const sim = createSim();
+      driveUntil(sim, pedals({ throttle: 1 }), () => speedKmh(sim) >= 60);
+      change(sim);
+      drive(sim, pedals({ steer: 1 }), 0.15);
+      const quick = sim.vehicle.steerAngle;
+      drive(sim, pedals({ steer: 1 }), 1);
+      return { quick, full: sim.vehicle.steerAngle };
+    };
+    const stock = steerAfter(() => undefined);
+    const free = steerAfter(({ vehicle }) => {
+      vehicle.features = {
+        ...vehicle.features,
+        steeringLimit: false,
+        selfSteer: false,
+      };
+    });
+    const slow = steerAfter(({ vehicle }) => {
+      vehicle.tuning = { ...vehicle.tuning, steerRate: 0.5 };
+    });
+    expect(free.full).toBeGreaterThan(stock.full * 2);
+    expect(slow.quick).toBeLessThan(stock.quick * 0.5);
+  });
+
+  it("puts a cone back after it was knocked over", () => {
+    const sim = createSim();
+    const cone = sim.track.cones[0];
+    sim.vehicle.reset({
+      position: new Vector3(cone.x, 0, cone.z - 10),
+      rotation: new Quaternion(),
+    });
+    drive(sim, pedals({ throttle: 1 }), 4);
+    expect(sim.conePoses[0].position.distanceTo(cone)).toBeGreaterThan(1);
+    sim.reset();
+    drive(sim, pedals({ brake: 1 }), 0.5);
+    expect(sim.conePoses[0].position.distanceTo(cone)).toBeLessThan(0.05);
+  });
+
+  it("keeps a low gear in a corner while the throttle is down", () => {
+    const sim = createSim();
+    driveUntil(sim, pedals({ throttle: 1 }), () => speedKmh(sim) >= 60);
+    drive(sim, pedals({ throttle: 1, steer: 1 }), 2);
+    expect(sim.vehicle.powertrain.gear).toBeLessThanOrEqual(2);
   });
 
   it("loses grip on grass", () => {

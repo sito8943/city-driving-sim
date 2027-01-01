@@ -1,0 +1,25 @@
+import type { AIDS } from "@/features/driving/setup";
+import type {
+  CarSetup,
+  VehicleFeatures,
+  VehicleTuning,
+} from "@/features/driving/sim";
+
+/** On/off switches. A driver aid that is off here cannot be turned on */
+export type CarFeatures = VehicleFeatures &
+  Record<(typeof AIDS)[number], boolean> & {
+    /** The brake pedal reverses an automatic once stopped */
+    reverseOnBrake: boolean;
+    /** Advised speed on the dashboard, blinking when it is exceeded */
+    signAlert: boolean;
+    /** Mirrors that show the road behind in the driver's seat view */
+    mirrors: boolean;
+  };
+
+/** What `public/car-flags.json` controls while the simulator runs */
+export type CarFlags = {
+  features: CarFeatures;
+  tuning: VehicleTuning;
+  /** Setup values forced on the player */
+  setup: Partial<CarSetup>;
+};

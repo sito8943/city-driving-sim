@@ -21,6 +21,7 @@ import { SurfaceKind, type DrivingSim } from "@/features/driving/sim";
 
 import { CarModel } from "./car";
 import { ChaseCamera } from "./chaseCamera";
+import { Cockpit, type DashboardReadings } from "./cockpit";
 import { createCone, createEnvironment } from "./scene";
 import { SkidMarks } from "./skidMarks";
 
@@ -30,6 +31,16 @@ const SUN = new Vector3().setFromSphericalCoords(
   MathUtils.degToRad(-125),
 );
 
+type Frame = {
+  /** Brake lights on */
+  braking: boolean;
+  /** Frame time (s) */
+  elapsed: number;
+  readings: DashboardReadings;
+  /** Live mirrors in the cockpit view */
+  mirrors: boolean;
+};
+
 /** Draws the simulation. Reads it, never changes it */
 export class SceneRenderer {
   readonly chaseCamera = new ChaseCamera();
@@ -37,6 +48,7 @@ export class SceneRenderer {
   private readonly scene = new Scene();
   private readonly sun = new DirectionalLight(0xfff1dc, 3.1);
   private readonly car: CarModel;
+  private readonly cockpit = new Cockpit();
   private readonly cones: Group[];
   private readonly skidMarks = new SkidMarks();
   private readonly sky: WebGLRenderTarget;
@@ -61,6 +73,7 @@ export class SceneRenderer {
     this.sky = this.createSky();
     this.createLights();
     this.car = new CarModel(sim.vehicle.wheels);
+    this.car.root.add(this.cockpit.root);
     this.cones = sim.conePoses.map(createCone);
     this.scene.add(
       createEnvironment(sim.track),
@@ -84,10 +97,12 @@ export class SceneRenderer {
 
   /**
    * @param sim - simulation to draw
-   * @param braking - brake lights on
-   * @param elapsed - frame time (s)
+   * @param frame - what the simulation does not know
    */
-  render(sim: DrivingSim, braking: boolean, elapsed: number): void {
+  render(
+    sim: DrivingSim,
+    { braking, elapsed, readings, mirrors }: Frame,
+  ): void {
     const { vehicle, track, blend } = sim;
     this.car.update(
       sim.carPose,
@@ -109,7 +124,12 @@ export class SceneRenderer {
     this.sun.target.position.copy(this.car.root.position);
     this.sun.position.copy(this.car.root.position).addScaledVector(SUN, 90);
     this.chaseCamera.update(this.car.root, vehicle.forwardSpeed, elapsed);
+    const { inside } = this.chaseCamera;
+    this.car.shellVisible = !inside;
+    this.cockpit.root.visible = inside;
+    if (inside) this.cockpit.update(vehicle, readings, mirrors);
     this.renderer.render(this.scene, this.chaseCamera.camera);
+    if (inside) this.cockpit.renderMirrors(this.renderer, this.scene, this.car);
   }
 
   dispose(): void {
@@ -123,6 +143,7 @@ export class SceneRenderer {
       }
       if (part instanceof InstancedMesh) part.dispose();
     });
+    this.cockpit.dispose();
     this.sky.dispose();
     this.sun.dispose();
     this.renderer.dispose();

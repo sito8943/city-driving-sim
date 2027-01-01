@@ -1,0 +1,38 @@
+@reference "@/styles/global.css";
+
+.key-display {
+  @apply pointer-events-none absolute top-4 left-1/2 grid -translate-x-1/2 gap-1;
+  grid-template:
+    ". throttle ." 2.25rem
+    "left brake right" 2.25rem
+    "handbrake handbrake handbrake" 1.75rem / 2.25rem 2.25rem 2.25rem;
+}
+
+.key-cap {
+  @apply flex items-center justify-center rounded-md text-sm text-text-muted;
+  background-color: color-mix(in srgb, var(--color-base) 78%, transparent);
+}
+
+.key-cap.throttle {
+  grid-area: throttle;
+}
+
+.key-cap.left {
+  grid-area: left;
+}
+
+.key-cap.brake {
+  grid-area: brake;
+}
+
+.key-cap.right {
+  grid-area: right;
+}
+
+.key-cap.handbrake {
+  grid-area: handbrake;
+}
+
+.key-cap.down {
+  @apply bg-bg-warning text-warning;
+}

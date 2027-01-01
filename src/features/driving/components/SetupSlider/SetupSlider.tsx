@@ -9,6 +9,7 @@ type SetupSliderProps = {
   min: number;
   max: number;
   step: number;
+  disabled: boolean;
   onChange: (value: number) => void;
 };
 
@@ -20,6 +21,7 @@ function SetupSlider({
   min,
   max,
   step,
+  disabled,
   onChange,
 }: SetupSliderProps) {
   const id = useId();
@@ -36,6 +38,7 @@ function SetupSlider({
         max={max}
         step={step}
         value={value}
+        disabled={disabled}
         aria-valuetext={percent}
         aria-describedby={`${id}-hint`}
         onChange={(event) => onChange(event.target.valueAsNumber)}

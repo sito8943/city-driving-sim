@@ -2,6 +2,7 @@ import {
   CLUTCH_CAPACITY,
   CREEP_TORQUE,
   DRIVELINE_EFFICIENCY,
+  ENGAGE_SPEED,
   ENGINE_INERTIA,
   FINAL_DRIVE,
   FIRST,
@@ -90,8 +91,8 @@ export class Powertrain {
     }
     if (target < REVERSE || target >= GEAR_RATIOS.length) return false;
     const grinds =
-      (target === REVERSE && speed > 1.5) ||
-      (target === FIRST && this.gearIndex === NEUTRAL && speed < -1.5);
+      (target === REVERSE && speed > ENGAGE_SPEED) ||
+      (target === FIRST && this.gearIndex === NEUTRAL && speed < -ENGAGE_SPEED);
     const overRevs =
       direction === -1 && this.rpmIn(target, speed) > LIMITER_RPM;
     if (grinds || (target > NEUTRAL && overRevs)) return false;

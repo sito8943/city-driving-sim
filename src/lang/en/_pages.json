@@ -13,13 +13,14 @@
     "welcome": "City Driving Sim",
     "title": "Paused",
     "intro": "Get to know the car on the test track: a full lap, a slalom, a skid circle, a hill and speed bumps.",
-    "gearbox": "Q and E move the lever. In automatic they go through R, N and D; to reverse, stop first. A gamepad works too.",
+    "gearbox": "Q and E move the lever: R, N and D in automatic, every gear in manual. In manual, reverse is only on the lever.",
     "drive": "Drive",
     "resume": "Resume"
   },
   "controls": {
     "throttle": "Throttle",
     "brake": "Brake",
+    "reverse": "Reverse (once stopped, press again)",
     "steer": "Steer",
     "handbrake": "Handbrake",
     "shift": "Gear down / up",
@@ -31,12 +32,14 @@
   "hud": {
     "abs": "ABS",
     "tractionControl": "TC",
+    "stability": "ESC",
     "handbrake": "P",
     "lateral": "Cornering",
     "forward": "Accel / brake"
   },
   "tuning": {
     "title": "Car setup",
+    "locked": "Greyed out settings are fixed by the car-flags.json file.",
     "stock": "Back to stock",
     "layout": "Driven wheels",
     "layouts": { "front": "Front", "rear": "Rear", "all": "All" },
@@ -45,6 +48,7 @@
     "aids": "Driver aids",
     "abs": "ABS",
     "tractionControl": "Traction control",
+    "stability": "Stability control (ESC)",
     "sections": {
       "tires": "Tires and steering",
       "suspension": "Suspension",

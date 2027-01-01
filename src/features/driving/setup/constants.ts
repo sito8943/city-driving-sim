@@ -2,6 +2,9 @@ import type { NumericSetting, SettingRange } from "./types";
 
 export const SETUP_STORAGE_KEY = "city-driving-sim:setup";
 
+/** Driver aids the player can switch */
+export const AIDS = ["abs", "tractionControl", "stability"] as const;
+
 export const SETTING_RANGES: Record<NumericSetting, SettingRange> = {
   grip: { min: 0.6, max: 1.4, step: 0.05 },
   power: { min: 0.5, max: 2.5, step: 0.05 },

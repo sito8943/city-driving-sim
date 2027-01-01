@@ -48,3 +48,48 @@ export const kerbTexture = (): CanvasTexture =>
     context.fillStyle = "#b3262b";
     context.fillRect(0, 0, 16, 8);
   });
+
+/** Spanish P-13 sign: bend ahead, red triangle on white */
+export const bendTexture = (toLeft: boolean): CanvasTexture =>
+  draw(256, (context) => {
+    const triangle = (margin: number, color: string) => {
+      context.fillStyle = color;
+      context.beginPath();
+      context.moveTo(128, margin * 2);
+      context.lineTo(256 - margin * 1.73, 256 - margin);
+      context.lineTo(margin * 1.73, 256 - margin);
+      context.fill();
+    };
+    triangle(0, "#c4161c");
+    triangle(24, "#f6f6f2");
+    if (toLeft) {
+      context.translate(256, 0);
+      context.scale(-1, 1);
+    }
+    context.strokeStyle = "#111111";
+    context.lineWidth = 17;
+    context.beginPath();
+    context.moveTo(112, 218);
+    context.quadraticCurveTo(108, 160, 140, 136);
+    context.stroke();
+    context.fillStyle = "#111111";
+    context.beginPath();
+    context.moveTo(163, 117);
+    context.lineTo(153, 158);
+    context.lineTo(122, 120);
+    context.fill();
+  });
+
+/** Spanish S-7 sign: advised speed, white on blue */
+export const advisedSpeedTexture = (speed: number): CanvasTexture =>
+  draw(256, (context) => {
+    context.fillStyle = "#f6f6f2";
+    context.fillRect(0, 0, 256, 256);
+    context.fillStyle = "#0b4ea2";
+    context.fillRect(10, 10, 236, 236);
+    context.fillStyle = "#f6f6f2";
+    context.font = "bold 168px Arial, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(String(speed), 128, 138);
+  });

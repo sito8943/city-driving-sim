@@ -14,13 +14,25 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 ## Structure (`src/features/driving/`)
 
 - `sim/`: `tire` (combined slip + relaxation), `powertrain` (engine, clutch, gearbox), `vehicle` (suspension, ABS, TC), `track` (layout, surfaces), `DrivingSim` (Rapier world, 120 Hz fixed step)
-- `input/` keyboard and gamepad, `render/` Three.js, `setup/` saved car setup, `game/` frame loop, `components/` + `pages/` UI
+- `input/` keyboard and gamepad, `render/` Three.js, `setup/` saved car setup, `flags/` live switches, `game/` frame loop, `components/` + `pages/` UI
 
 ## Conventions
 
 - No inline Tailwind chains: sibling `styles.css` with `@apply` and `@reference "@/styles/global.css";`.
 - `text-base` is a color here (token `--color-base`), not a font size.
 - Texts in `src/lang/{es,en}`; fallback language is es.
+
+## Car flags
+
+`public/car-flags.json` controls the car live: the page reads it every second in `pnpm dev` (every minute once published), no build or reload. Use it to try a change before touching code.
+
+- `features`: on/off switches. `tuning`: numbers behind steering and aids. `setup`: forces any `CarSetup` value and greys it out for the player.
+- A new car function needs a switch in `CarFeatures` (or `VehicleFeatures`), its stock value and an entry in the file; a test checks that none is missing.
+- Stock values live in `sim/vehicle/constants.ts`: once a value is proven, move it there and restore the file. Flag changes show up in the drive log as `flags` lines.
+
+## Drive log
+
+`pnpm dev` saves every drive to `logs/drive-<timestamp>.jsonl` (git-ignored): `key` lines are presses, `state` lines are the car at 20 Hz. Read the newest one when the user reports how the car feels.
 
 ## Commands
 

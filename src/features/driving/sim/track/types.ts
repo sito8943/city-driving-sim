@@ -35,3 +35,26 @@ export type Ramp = {
   top: number;
   height: number;
 };
+
+/** A bend of the lap. `start` and `end` are center line sample indexes */
+export type Corner = {
+  start: number;
+  end: number;
+  toLeft: boolean;
+  /** Tightest radius (m) */
+  radius: number;
+  /** Speed to take it calmly, as shown on its sign (km/h) */
+  advisedKmh: number;
+};
+
+/** Advised speed sign. `yaw` turns its face (+Z) towards the coming car */
+export type CornerSign = {
+  x: number;
+  z: number;
+  yaw: number;
+  toLeft: boolean;
+  advisedKmh: number;
+  /** Center line samples between which the driver must mind it */
+  from: number;
+  to: number;
+};

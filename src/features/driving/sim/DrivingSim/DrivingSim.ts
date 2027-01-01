@@ -22,14 +22,22 @@ const createPose = (): TrackedPose => ({
   rotation: new Quaternion(),
   lastPosition: new Vector3(),
   lastRotation: new Quaternion(),
+  settled: false,
 });
 
 /** Remembers the last pose and reads the new one */
 const follow = (pose: TrackedPose, body: RAPIER.RigidBody) => {
+  const asleep = body.isSleeping();
+  if (asleep && pose.settled) return;
   pose.lastPosition.copy(pose.position);
   pose.lastRotation.copy(pose.rotation);
   pose.position.copy(body.translation());
   pose.rotation.copy(body.rotation());
+  if (asleep) {
+    pose.lastPosition.copy(pose.position);
+    pose.lastRotation.copy(pose.rotation);
+  }
+  pose.settled = asleep;
 };
 
 /** Track, cones and car in one physics world. No drawing, so tests can run it */
@@ -77,6 +85,7 @@ export class DrivingSim {
       body.setAngvel({ x: 0, y: 0, z: 0 }, true);
       body.sleep();
     });
+    for (const pose of this.conePoses) pose.settled = false;
     this.pending = 0;
     // Twice, so nothing is drawn sliding from the old place
     this.trackPoses();

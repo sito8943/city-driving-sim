@@ -4,7 +4,12 @@ import { Button, IconButton } from "@sito/ui";
 import { useTranslation } from "react-i18next";
 
 import { SetupSlider } from "@/features/driving/components/SetupSlider";
-import { SETTING_RANGES } from "@/features/driving/setup";
+import {
+  lockedSettings,
+  withFlags,
+  type CarFlags,
+} from "@/features/driving/flags";
+import { AIDS, SETTING_RANGES } from "@/features/driving/setup";
 import {
   DriveLayout,
   GearboxMode,
@@ -18,14 +23,18 @@ import { SECTIONS } from "./constants";
 import "./styles.css";
 
 type TuningPanelProps = {
+  /** What the player chose */
   setup: CarSetup;
+  flags: CarFlags;
   onChange: (setup: CarSetup) => void;
   onClose: () => void;
 };
 
 /** Changes the car while it drives */
-function TuningPanel({ setup, onChange, onClose }: TuningPanelProps) {
+function TuningPanel({ setup, flags, onChange, onClose }: TuningPanelProps) {
   const { t } = useTranslation();
+  const shown = withFlags(setup, flags);
+  const locked = lockedSettings(flags);
 
   return (
     <aside className="tuning-panel" aria-label={t("_pages:tuning.title")}>
@@ -38,9 +47,13 @@ function TuningPanel({ setup, onChange, onClose }: TuningPanelProps) {
         />
       </header>
       <div className="tuning-body">
+        {locked.size > 0 ? (
+          <p className="tuning-locked">{t("_pages:tuning.locked")}</p>
+        ) : null}
         <ChoiceGroup
           label={t("_pages:tuning.layout")}
-          value={setup.layout}
+          value={shown.layout}
+          disabled={locked.has("layout")}
           options={Object.values(DriveLayout).map((value) => ({
             value,
             label: t(`_pages:tuning.layouts.${value}`),
@@ -49,7 +62,8 @@ function TuningPanel({ setup, onChange, onClose }: TuningPanelProps) {
         />
         <ChoiceGroup
           label={t("_pages:tuning.gearbox")}
-          value={setup.gearbox}
+          value={shown.gearbox}
+          disabled={locked.has("gearbox")}
           options={Object.values(GearboxMode).map((value) => ({
             value,
             label: t(`_pages:tuning.gearboxes.${value}`),
@@ -58,11 +72,12 @@ function TuningPanel({ setup, onChange, onClose }: TuningPanelProps) {
         />
         <fieldset className="tuning-aids">
           <legend>{t("_pages:tuning.aids")}</legend>
-          {(["abs", "tractionControl"] as const).map((aid) => (
+          {AIDS.map((aid) => (
             <label key={aid}>
               <input
                 type="checkbox"
-                checked={setup[aid]}
+                checked={shown[aid]}
+                disabled={locked.has(aid)}
                 onChange={(event) =>
                   onChange({ ...setup, [aid]: event.target.checked })
                 }
@@ -79,7 +94,8 @@ function TuningPanel({ setup, onChange, onClose }: TuningPanelProps) {
                 key={setting}
                 label={t(`_pages:tuning.settings.${setting}.label`)}
                 hint={t(`_pages:tuning.settings.${setting}.hint`)}
-                value={setup[setting]}
+                value={shown[setting]}
+                disabled={locked.has(setting)}
                 {...SETTING_RANGES[setting]}
                 onChange={(value) => onChange({ ...setup, [setting]: value })}
               />

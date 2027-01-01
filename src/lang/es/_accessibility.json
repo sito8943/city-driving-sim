@@ -6,5 +6,7 @@
   "actions": "Acciones del simulador",
   "closeTuning": "Cerrar ajustes del coche",
   "resume": "Cerrar y conducir",
-  "language": "Idioma"
+  "language": "Idioma",
+  "advisedSpeed": "Velocidad aconsejada: {{speed}} km/h",
+  "tooFast": "Vas demasiado rápido: velocidad aconsejada {{speed}} km/h"
 }

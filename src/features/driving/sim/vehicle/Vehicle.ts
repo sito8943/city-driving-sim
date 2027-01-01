@@ -13,7 +13,6 @@ import type { SurfaceLookup } from "@/features/driving/sim/track";
 
 import {
   ABS_RATE,
-  ABS_SLIP,
   AIR_DRAG,
   ANTI_ROLL_RATE,
   BODY_CENTER_HEIGHT,
@@ -30,12 +29,14 @@ import {
   MASS_HEIGHT,
   MAX_STEER,
   SPRING_RATE,
+  STABILITY_MIN_SPEED,
+  STOCK_FEATURES,
   STOCK_SETUP,
+  STOCK_TUNING,
   SUSPENSION_LENGTH,
   TIRE_FRICTION,
   TRACK_WIDTH,
   TRACTION_RATE,
-  TRACTION_SLIP,
   WHEELBASE,
   WHEEL_INERTIA,
   WHEEL_RADIUS,
@@ -81,13 +82,19 @@ export class Vehicle {
   readonly wheels: WheelState[];
   readonly powertrain = new Powertrain();
   setup: CarSetup = { ...STOCK_SETUP };
+  /** Both can be swapped at any time, the next step uses them */
+  features = STOCK_FEATURES;
+  tuning = STOCK_TUNING;
 
   /** Accelerations felt by the driver, in g */
   readonly acceleration = { forward: 0, left: 0 };
   absActive = false;
   tractionActive = false;
+  stabilityActive = false;
   steerAngle = 0;
   forwardSpeed = 0;
+  /** Slip angle of the rear axle (rad): negative = sliding to the right */
+  drift = 0;
 
   private readonly rapier: Rapier;
   private readonly world: RAPIER.World;
@@ -209,20 +216,22 @@ export class Vehicle {
   /**
    * Adds this step's forces to the body. Call right before the world step.
    * @param dt - physics step (s)
-   * @param input - driver input
+   * @param driver - driver input
    */
-  step(dt: number, input: DriverInput): void {
+  step(dt: number, driver: DriverInput): void {
     this.readBody(dt);
-    this.updateSteering(dt, input);
+    this.updateSteering(dt, driver);
     this.updateSuspension(dt);
+    const input = this.applyStability(driver);
     this.updateBrakes(dt, input);
     this.updateTraction(dt, input.throttle);
     this.powertrain.update(
       dt,
       this.setup.gearbox,
-      input,
+      // The real pedal: a stability cut must not look like lifting off
+      driver,
       this.forwardSpeed,
-      this.drivenSlip() > TRACTION_SLIP * 2,
+      this.drivenSlip() > this.tuning.tractionSlip * 2,
     );
 
     const substep = dt / WHEEL_SUBSTEPS;
@@ -246,6 +255,13 @@ export class Vehicle {
     this.left.set(1, 0, 0).applyQuaternion(this.rotation);
     this.forwardSpeed = this.velocity.dot(this.forward);
 
+    // At the rear axle: in a clean turn only the nose moves sideways
+    const yawRate = this.up.dot(this.body.angvel());
+    const rearSpeed =
+      this.velocity.dot(this.left) - yawRate * WHEELBASE * FRONT_WEIGHT;
+    this.drift =
+      this.forwardSpeed > 3 ? Math.atan2(rearSpeed, this.forwardSpeed) : 0;
+
     const change = this.lastVelocity
       .sub(this.velocity)
       .multiplyScalar(-1 / (dt * GRAVITY));
@@ -259,28 +275,34 @@ export class Vehicle {
 
   /**
    * Keys and sticks can only ask for full lock, so the lock shrinks with speed
-   * to just past peak grip. Steering into a slide is never limited.
+   * to just past peak grip. In a slide the wheels also turn towards where the
+   * car is going, so letting go of the keys calms it down.
    */
   private updateSteering(dt: number, input: DriverInput): void {
     const speed = Math.abs(this.forwardSpeed);
     const grip = TIRE_FRICTION * this.setup.grip * GRAVITY * 0.95;
-    let lock = Math.min(
-      MAX_STEER,
-      Math.atan((WHEELBASE * grip) / Math.max(speed * speed, 1)) +
-        PEAK_SLIP_TANGENT * 0.8,
-    );
-    if (speed > 3) {
-      const drift = Math.atan2(this.velocity.dot(this.left), speed);
-      if (drift * input.steer > 0)
-        lock = Math.min(MAX_STEER, lock + Math.abs(drift));
-    }
+    const { steerRate, steerSlip, selfSteerFree } = this.tuning;
+    const lock = this.features.steeringLimit
+      ? Math.min(
+          MAX_STEER,
+          Math.atan((WHEELBASE * grip) / Math.max(speed * speed, 1)) +
+            PEAK_SLIP_TANGENT * steerSlip,
+        )
+      : MAX_STEER;
+    const sliding = Math.max(0, Math.abs(this.drift) - selfSteerFree);
+    const follow = this.features.selfSteer ? this.tuning.selfSteer : 0;
+    const selfSteer = follow * Math.sign(this.drift) * sliding;
     const centering = input.steer === 0 || input.steer * this.steerAngle < 0;
     const rate =
-      (this.setup.steeringSpeed * (centering ? 1.7 : 1) * MAX_STEER * 1.9) /
+      (this.setup.steeringSpeed * (centering ? 1.7 : 1) * steerRate) /
       (1 + speed / 22);
     this.steerAngle = approach(
       this.steerAngle,
-      clamp(input.steer, -1, 1) * lock,
+      clamp(
+        clamp(input.steer, -1, 1) * lock + selfSteer,
+        -MAX_STEER,
+        MAX_STEER,
+      ),
       rate * dt,
     );
 
@@ -377,8 +399,31 @@ export class Vehicle {
     });
   }
 
+  /** Cuts the throttle when the front tires run out of grip in a turn */
+  private applyStability(input: DriverInput): DriverInput {
+    this.stabilityActive = false;
+    const { stability } = this.setup;
+    if (!stability || this.forwardSpeed < STABILITY_MIN_SPEED) return input;
+    const [left, right] = this.wheels;
+    const used =
+      (left.slip.lat * left.load + right.slip.lat * right.load) /
+      Math.max(1, left.load + right.load) /
+      PEAK_SLIP_TANGENT;
+    const { stabilityStart, stabilityFull } = this.tuning;
+    const demand =
+      (Math.abs(used) - stabilityStart) /
+      Math.max(0.01, stabilityFull - stabilityStart);
+    // Fades in with speed, so it never pins a slow car on grass
+    const fade = this.forwardSpeed / STABILITY_MIN_SPEED - 1;
+    const excess = clamp(demand, 0, 1) * clamp(fade, 0, 1);
+    if (excess === 0) return input;
+    this.stabilityActive = excess > 0.15 && input.throttle > 0.05;
+    return { ...input, throttle: input.throttle * (1 - excess) };
+  }
+
   private updateBrakes(dt: number, input: DriverInput): void {
     this.absActive = false;
+    const { absSlip } = this.tuning;
     this.wheels.forEach((wheel, index) => {
       const contact = this.contacts[index];
       const speed = Math.abs(contact.motion.forwardSpeed);
@@ -386,7 +431,7 @@ export class Vehicle {
       const tread = Math.abs(wheel.angularSpeed) * WHEEL_RADIUS;
       const slip = (speed - tread) / Math.max(speed, 4);
       const limiting = this.setup.abs && speed > 2 && input.brake > 0;
-      const spare = clamp((ABS_SLIP - slip) / ABS_SLIP, -2, 1);
+      const spare = clamp((absSlip - slip) / absSlip, -2, 1);
       wheel.absRelease = clamp(
         wheel.absRelease + (limiting ? spare * ABS_RATE : 4) * dt,
         0.05,
@@ -402,7 +447,8 @@ export class Vehicle {
   }
 
   private updateTraction(dt: number, throttle: number): void {
-    const spare = (TRACTION_SLIP - this.drivenSlip()) / TRACTION_SLIP;
+    const { tractionSlip } = this.tuning;
+    const spare = (tractionSlip - this.drivenSlip()) / tractionSlip;
     this.tractionCut = this.setup.tractionControl
       ? clamp(
           this.tractionCut + clamp(spare, -2, 0.5) * TRACTION_RATE * dt,
@@ -455,6 +501,7 @@ export class Vehicle {
       load.inverseInertia > 0 ? 1 / (WHEEL_INERTIA * load.inverseInertia) : 0;
 
     const creep =
+      this.features.creep &&
       this.setup.gearbox === "automatic" &&
       input.brake === 0 &&
       input.handbrake === 0;

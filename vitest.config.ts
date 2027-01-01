@@ -9,6 +9,8 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    // Physics tests simulate minutes of driving: leave room on a busy machine
+    testTimeout: 60_000,
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     css: false,

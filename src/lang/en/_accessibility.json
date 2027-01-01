@@ -6,5 +6,7 @@
   "actions": "Simulator actions",
   "closeTuning": "Close car setup",
   "resume": "Close and drive",
-  "language": "Language"
+  "language": "Language",
+  "advisedSpeed": "Advised speed: {{speed}} km/h",
+  "tooFast": "Too fast: advised speed {{speed}} km/h"
 }
