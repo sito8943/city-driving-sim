@@ -75,4 +75,13 @@ The picture loses sharpness on its own when a device cannot reach `targetFps`, a
 1. Car and test track (done)
 2. Small city: blocks, traffic lights, signs (done)
 3. Traffic and pedestrians (done)
-4. Road rules, missions, cockpit, sound, weather, steering wheel
+4. Sound: engine, tires, wind, turn signals, other cars
+5. Drivers of different levels, mixed in traffic. How many of each is set in `game-config.json`
+   - Rookie: slow and unsure, big gaps, late and hard braking, forgets signals, takes long to go at a green light
+   - Normal: today's drivers
+   - Skilled: smooth, looks far ahead, keeps the flow
+   - Reckless: too fast, too close, jumps the amber light, cuts in
+6. Road rules and police. Breaking a rule costs nothing by itself: penalties come at the end, and only if the authorities caught you. They also go after reckless drivers
+7. Missions: driving test, taxi, deliveries
+8. Weather and night
+9. Steering wheel and pedals
