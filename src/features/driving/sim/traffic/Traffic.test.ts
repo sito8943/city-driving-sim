@@ -47,7 +47,8 @@ describe("traffic", () => {
         still[index] = car.speed < 0.1 ? still[index] + 1 / 120 : 0;
         report.longestWait = Math.max(report.longestWait, still[index]);
         const leg = before[index];
-        if (leg.kind !== "lane" || car.leg === leg) return;
+        // Changing lane is not crossing the line
+        if (leg.kind !== "lane" || car.leg.kind === "lane") return;
         report.turns += 1;
         const light = sim.place.lightFor(leg.approach);
         if (light === LightColor.Red) report.ranRed += 1;

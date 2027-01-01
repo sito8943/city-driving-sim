@@ -37,6 +37,10 @@ export const parseConfig = (
     turnSignals: read("turnSignals"),
     trafficLights: read("trafficLights"),
     traffic: read("traffic"),
+    rookies: read("rookies"),
+    normals: read("normals"),
+    skilled: read("skilled"),
+    reckless: read("reckless"),
     pedestrians: read("pedestrians"),
   };
   return { value, ignored };

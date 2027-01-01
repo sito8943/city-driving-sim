@@ -1,0 +1,122 @@
+import {
+  levelFor,
+  type DriverLevel,
+  type DriverLevels,
+  type LevelOptions,
+} from "./levels";
+import type { TrafficOptions } from "./options";
+
+type DriverRules = Readonly<DriverLevels> & {
+  traffic: Readonly<TrafficOptions>;
+};
+
+/** What a driver wanted some time ago (m/s2) */
+type Thought = { wanted: number; age: number };
+
+/** Habits of one person: the numbers of traffic, as changed by its level */
+export class Driver {
+  /** From the slowest driver of its level to the fastest, 0 to 1 */
+  private readonly temper: number;
+  private readonly lot: number;
+  private readonly rules: DriverRules;
+  /** Looked up every time the driver thinks: it is asked for all the time */
+  level: DriverLevel;
+  private thoughts: Thought[] = [];
+  private hesitated = 0;
+
+  /**
+   * @param rules - read all the time, so later changes count
+   * @param lot - decides its level, 0 to 1
+   * @param temper - from the slowest to the fastest, 0 to 1
+   */
+  constructor(rules: DriverRules, lot: number, temper: number) {
+    this.rules = rules;
+    this.lot = lot;
+    this.temper = temper;
+    this.level = levelFor(lot, rules);
+  }
+
+  get habits(): Readonly<LevelOptions> {
+    return this.rules[this.level];
+  }
+
+  /** Share of the speed limit this driver likes */
+  get haste(): number {
+    const { slowestDriver, fastestDriver } = this.rules.traffic;
+    return (
+      (slowestDriver + this.temper * (fastestDriver - slowestDriver)) *
+      this.habits.speed
+    );
+  }
+
+  get accelerate(): number {
+    return this.rules.traffic.accelerate * this.habits.accelerate;
+  }
+
+  get brake(): number {
+    return this.rules.traffic.brake * this.habits.brake;
+  }
+
+  get turnBrake(): number {
+    return this.rules.traffic.turnBrake * this.habits.brake;
+  }
+
+  get pedal(): number {
+    return this.rules.traffic.pedal * this.habits.pedal;
+  }
+
+  get cornering(): number {
+    return this.rules.traffic.cornering * this.habits.cornering;
+  }
+
+  get headway(): number {
+    return this.rules.traffic.headway * this.habits.headway;
+  }
+
+  get lineHeadway(): number {
+    return this.rules.traffic.lineHeadway * this.habits.headway;
+  }
+
+  get yieldTime(): number {
+    return this.rules.traffic.yieldTime * this.habits.yieldTime;
+  }
+
+  get stopTime(): number {
+    return this.rules.traffic.stopTime * this.habits.stopTime;
+  }
+
+  /**
+   * From what would be right now to what this person does: some notice it
+   * late, and some take their time to get going
+   * @param wanted - right acceleration (m/s2)
+   * @param standing - the car does not move
+   * @param seconds - since the last time
+   * @returns acceleration the driver asks for (m/s2)
+   */
+  decide(wanted: number, standing: boolean, seconds: number): number {
+    this.level = levelFor(this.lot, this.rules);
+    const noticed = this.notice(wanted, seconds);
+    if (!standing || noticed <= 0) {
+      this.hesitated = 0;
+      return noticed;
+    }
+    this.hesitated += seconds;
+    return this.hesitated > this.habits.hesitation ? noticed : 0;
+  }
+
+  /** In another place: nothing of before counts */
+  forget(): void {
+    this.thoughts = [];
+    this.hesitated = 0;
+  }
+
+  private notice(wanted: number, seconds: number): number {
+    const { reaction } = this.habits;
+    for (const thought of this.thoughts) thought.age += seconds;
+    this.thoughts.push({ wanted, age: 0 });
+    while (this.thoughts.length > 1 && this.thoughts[1].age >= reaction)
+      this.thoughts.shift();
+    const late = this.thoughts[0].wanted;
+    return wanted < -this.brake ? Math.min(wanted, late) : late;
+  }
+}

@@ -5,10 +5,13 @@ import {
   type SurfaceOptions,
 } from "./surface";
 import {
+  LEVEL_OPTIONS,
   PEOPLE_OPTIONS,
+  STOCK_LEVELS,
   STOCK_PEOPLE,
   STOCK_TRAFFIC,
   TRAFFIC_OPTIONS,
+  type DriverLevels,
   type PeopleOptions,
   type TrafficOptions,
 } from "./traffic";
@@ -26,10 +29,11 @@ export const SIM_OPTIONS = {
   turnSignals: SIGNAL_OPTIONS,
   trafficLights: LIGHT_OPTIONS,
   traffic: TRAFFIC_OPTIONS,
+  ...LEVEL_OPTIONS,
   pedestrians: PEOPLE_OPTIONS,
 } as const;
 
-export type SimOptions = {
+export type SimOptions = DriverLevels & {
   car: CarOptions;
   surfaces: SurfaceOptions;
   turnSignals: SignalOptions;
@@ -44,6 +48,7 @@ export const STOCK_SIM: Readonly<SimOptions> = {
   turnSignals: STOCK_SIGNALS,
   trafficLights: STOCK_LIGHTS,
   traffic: STOCK_TRAFFIC,
+  ...STOCK_LEVELS,
   pedestrians: STOCK_PEOPLE,
 };
 

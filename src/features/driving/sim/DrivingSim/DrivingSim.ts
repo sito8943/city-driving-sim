@@ -8,7 +8,11 @@ import {
   type TrackedPose,
 } from "@/features/driving/sim/pose";
 import { CONE } from "@/features/driving/sim/track";
-import { QUIET_SIM, type SimOptions } from "@/features/driving/sim/options";
+import {
+  QUIET_SIM,
+  SIM_OPTIONS,
+  type SimOptions,
+} from "@/features/driving/sim/options";
 import { createSurfaceLookup } from "@/features/driving/sim/surface";
 import { Traffic } from "@/features/driving/sim/traffic";
 import { TurnSignals } from "@/features/driving/sim/turnSignals";
@@ -88,12 +92,8 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
    * @param options - replaces all the values of before
    */
   configure(options: Readonly<SimOptions>): void {
-    Object.assign(this.options.car, options.car);
-    Object.assign(this.options.surfaces, options.surfaces);
-    Object.assign(this.options.turnSignals, options.turnSignals);
-    Object.assign(this.options.trafficLights, options.trafficLights);
-    Object.assign(this.options.traffic, options.traffic);
-    Object.assign(this.options.pedestrians, options.pedestrians);
+    for (const name of Object.keys(SIM_OPTIONS) as Array<keyof SimOptions>)
+      Object.assign(this.options[name], options[name]);
     this.vehicle.refit();
     this.traffic?.fill();
   }

@@ -38,6 +38,12 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 - Parts get their options as an object that the simulation changes in place (`DrivingSim.configure`): read them when they are used, never copy them in a constructor.
 - Not options: measures of the 3D models, the city map (`sim/city/constants.ts`) and the track, tire curve (`sim/tire`), colors, and tolerances of an algorithm. Those are named constants.
 
+## Drivers
+
+- `sim/traffic/levels.ts` has the habits of each level. Traffic code asks `car.driver`, never `TRAFFIC_OPTIONS`, for anything a level can change.
+- Whoever is inside a junction must hold its way (`car.holding`), or others drive into it.
+- Tests about obeying rules use normal drivers only (`withTraffic` default).
+
 ## Drawing only what is seen
 
 - Anything repeated uses `render/visibility`: `StaticInstances` for what never moves, `CulledInstances` + `sortVisible` for what does. Copies change place every frame, so matrix and color are written together.

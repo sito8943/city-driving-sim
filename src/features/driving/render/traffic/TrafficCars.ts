@@ -7,6 +7,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  PlaneGeometry,
   Quaternion,
   Vector3,
   type BufferGeometry,
@@ -15,6 +16,7 @@ import {
 
 import {
   CAR_COLORS,
+  DriverLevel,
   MASS_HEIGHT,
   WHEEL_RADIUS,
   WHEEL_WIDTH,
@@ -25,6 +27,7 @@ import {
 import { BODY_SHIFT, CarModel } from "../car";
 import { CulledInstances, sortVisible, type Visibility } from "../visibility";
 import { merge } from "./merge";
+import { learnerTexture } from "./textures";
 
 const WHEEL_X = 0.76;
 const WHEELS = [
@@ -39,6 +42,9 @@ const LAMPS = {
   brake: [0x4a0a0d, 0xff2d22],
   signal: [0x5c3410, 0xffa21c],
 } as const;
+
+/** Just behind the bodywork, from the middle of the car (m) */
+const LEARNER_Z = -2.08;
 
 /** Sphere around a car, from the ground below its middle (m) */
 const RADIUS = 2.4;
@@ -61,6 +67,8 @@ export class TrafficCars {
   private readonly lamps: Record<"brake" | "left" | "right", CulledInstances>;
   private readonly wheels: CulledInstances[];
   private readonly painted: CulledInstances;
+  /** L on the cars of new drivers */
+  private readonly learners: CulledInstances;
 
   private readonly matrix = new Matrix4();
   private readonly tilted = new Matrix4();
@@ -107,7 +115,15 @@ export class TrafficCars {
     for (const material of shapes.keys()) add(material);
 
     this.wheels = this.createWheels(cars.length);
-    this.root.add(...this.bodies, ...this.wheels);
+    this.learners = new CulledInstances(
+      // On the tailgate, left of the number plate
+      new PlaneGeometry(0.2, 0.25)
+        .rotateY(Math.PI)
+        .translate(0.39, 0.64, LEARNER_Z),
+      new MeshStandardMaterial({ map: learnerTexture(), roughness: 0.6 }),
+      cars.length,
+    );
+    this.root.add(...this.bodies, ...this.wheels, this.learners);
     // Before the first draw, or the shaders would not know about colors
     cars.forEach((car, slot) => this.colorize(car, slot));
   }
@@ -131,6 +147,7 @@ export class TrafficCars {
       () => RADIUS,
       distance,
     );
+    let learners = 0;
     items.forEach((item, slot) => {
       const car = cars[item];
       const { pose, steerAngle, wheelRotation, sway } = car;
@@ -143,6 +160,10 @@ export class TrafficCars {
         .multiply(this.part.makeTranslation(0, -TILT_HEIGHT, 0))
         .premultiply(this.matrix);
       for (const body of this.bodies) body.setMatrixAt(slot, this.tilted);
+      if (car.driver.level === DriverLevel.Rookie) {
+        this.learners.setMatrixAt(learners, this.tilted);
+        learners += 1;
+      }
       WHEELS.forEach(([x, z], wheel) => {
         this.rotation.setFromAxisAngle(UP, z > 0 ? steerAngle : 0);
         this.part
@@ -160,6 +181,7 @@ export class TrafficCars {
       });
       this.colorize(car, slot);
     });
+    this.learners.show(learners, 0);
     for (const mesh of this.bodies) mesh.show(items.length, shadows);
     for (const mesh of this.wheels)
       mesh.show(items.length * WHEELS.length, shadows * WHEELS.length);

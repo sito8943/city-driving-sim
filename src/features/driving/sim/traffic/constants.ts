@@ -39,14 +39,38 @@ export const CROSSING_RANGE = 45;
 /** Distance kept to a stop line or a crossing (m) */
 export const LINE_SPACE = 0.8;
 
-/** Braking needed that makes a driver go on at amber (m/s2) */
-export const TOO_LATE = 3.5;
+/** From deciding to brake until the car slows down (s) */
+export const FOOT_TIME = 0.15;
+
+/** Speed of those who do not really stop at a stop sign (m/s) */
+export const ROLLING_STOP = 3.5;
+
+export const LANE_CHANGE = {
+  /** Time it takes (s), and road it needs at least (m) */
+  time: 3.2,
+  shortest: 22,
+  /** Road left before the stop line (m) */
+  rest: 5,
+  /** Slower than this nobody changes lane (m/s) */
+  slowest: 3,
+  /** Time with the signal on before moving (s) */
+  signal: 1,
+  /** Cars this far from the middle of a lane are in it (m) */
+  width: 2.3,
+  /** Air left to other cars (m) */
+  space: 1.5,
+  /** More free road than now, or it is not worth it (m) */
+  better: 12,
+} as const;
 
 /** Distance kept to people who walk on the road (m) */
 export const PERSON_SPACE = 1.3;
 
 /** Share of those distances that is given up in a surprise */
 export const SPARE_ROOM = 0.3;
+
+/** Nobody brakes hard at walking pace: braking at a standstill (m/s2), and more per m/s */
+export const SLOW_BRAKE = { still: 0.4, perSpeed: 2 } as const;
 
 /** Braking that turns the brake lights on, and off again (m/s2) */
 export const BRAKE_LIGHT = {

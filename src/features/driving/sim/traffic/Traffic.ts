@@ -16,25 +16,31 @@ import {
   CAR_COLORS,
   CROSSING_RANGE,
   CROSSING_SPACE,
+  FOOT_TIME,
   GAP_DETAIL,
+  LANE_CHANGE,
   LINE_SPACE,
   PERSON_SPACE,
   PLAYER_RANGE,
+  ROLLING_STOP,
   ROOM,
+  SLOW_BRAKE,
   SPARE_ROOM,
   THINK_STEPS,
-  TOO_LATE,
 } from "./constants";
+import { Driver } from "./Driver";
 import { createFootpaths, type Crossing } from "./footpaths";
+import type { DriverLevels } from "./levels";
 import type { PeopleOptions, TrafficOptions } from "./options";
 import type { Spot } from "./Path";
 import { People, type Arrival } from "./People";
+import { changeLength, isLaneFree, laneBeside } from "./overtaking";
 import { createRoads } from "./roads";
 import { TrafficCar } from "./TrafficCar";
 import type { Lane, RoadUser, Way } from "./types";
 
 /** Shared with the simulation: later changes to these objects count */
-export type TrafficRules = {
+export type TrafficRules = Readonly<DriverLevels> & {
   traffic: Readonly<TrafficOptions>;
   pedestrians: Readonly<PeopleOptions>;
   turnSignals: Readonly<SignalOptions>;
@@ -43,6 +49,9 @@ export type TrafficRules = {
 /** A car seen from above is three circles in a row */
 const CIRCLES = [-1.4, 0, 1.4];
 const CIRCLE_RADIUS = 0.9;
+
+/** Steps of this size never fall twice in the same place between 0 and 1 */
+const GOLDEN = 0.618034;
 
 const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -126,6 +135,8 @@ export class Traffic {
         this.lanes[0],
         this.random,
         CAR_COLORS.length,
+        // Spread evenly: even a few cars have their share of every level
+        new Driver(rules, (cars.length * GOLDEN + 0.5) % 1, this.random()),
         rules.traffic,
         () => rules.turnSignals.blinkTime,
       );
@@ -224,16 +235,27 @@ export class Traffic {
     car.lastLeg = leg;
     car.leg = next;
     car.waited = 0;
-    car.next = next.kind === "way" ? next.to : this.chooseWay(next);
+    car.wish = undefined;
+    if (next.kind === "way") {
+      car.next = next.to;
+      // Whoever is in a junction keeps others out of its way
+      car.holding = next;
+    } else this.sendTo(car, next);
   }
 
   private chooseWay({ ways }: Lane): Way {
     return ways[Math.floor(this.random() * ways.length)];
   }
 
+  /** Decides where a car goes after a lane */
+  private sendTo(car: TrafficCar, lane: Lane): void {
+    car.next = this.chooseWay(lane);
+    car.forgetsSignal = this.random() < car.driver.habits.forgetSignals;
+  }
+
   private think(car: TrafficCar, seconds: number): void {
-    const { accelerate, brake, headway, lineHeadway, space, panic, firmness } =
-      this.rules.traffic;
+    const { space, panic, firmness } = this.rules.traffic;
+    const { accelerate, brake, headway, lineHeadway } = car.driver;
     const wanted = this.comfortableSpeed(car);
     const free = (car.speed / wanted) ** 4;
     /** Braking that just avoids everything ahead (m/s2) */
@@ -277,17 +299,58 @@ export class Traffic {
         ),
       );
     // Surprises do not scare drivers into braking more than it takes
-    const hardest = Math.min(panic, Math.max(brake, needed * firmness));
-    car.wanted = Math.max(-hardest, accelerate * (1 - free - pressure));
+    const calm = Math.min(
+      brake,
+      SLOW_BRAKE.still + car.speed * SLOW_BRAKE.perSpeed,
+    );
+    const hardest = Math.min(panic, Math.max(calm, needed * firmness));
+    const right = Math.max(-hardest, accelerate * (1 - free - pressure));
+    car.wanted = car.driver.decide(right, car.speed < 0.01, seconds);
+    this.overtake(car, obstacle, seconds);
+  }
+
+  /** Changes lane on an avenue when somebody is in the way */
+  private overtake(
+    car: TrafficCar,
+    obstacle: { gap: number; speed: number; person?: boolean } | undefined,
+    seconds: number,
+  ): void {
+    const { leg, speed, driver } = car;
+    if (leg.kind !== "lane" || car.changing || car.holding) return;
+    const lane = laneBeside(leg);
+    if (!lane) return;
+    const length = changeLength(car);
+    const limit = (leg.approach.street.limitKmh / 3.6) * driver.haste;
+    const wants =
+      obstacle !== undefined &&
+      !obstacle.person &&
+      speed > LANE_CHANGE.slowest &&
+      obstacle.gap < speed * 3 + 6 &&
+      limit - obstacle.speed > driver.habits.overtake &&
+      car.at > CAR.halfLength &&
+      car.at + CAR.axle + length + LANE_CHANGE.rest < leg.path.length &&
+      isLaneFree(
+        car,
+        lane,
+        [this.player, ...this.cars.filter((other) => other !== car)],
+        obstacle,
+      );
+    if (!wants) {
+      car.wish = undefined;
+      return;
+    }
+    const time = (car.wish?.time ?? 0) + seconds;
+    car.wish = { lane, time };
+    if (!car.forgetsSignal && time < LANE_CHANGE.signal) return;
+    car.changeLane(lane, this.chooseWay(lane), length);
   }
 
   /** Speed limit, or less when a turn comes */
   private comfortableSpeed(car: TrafficCar): number {
     const { leg, next } = car;
-    const { cornering, turnBrake } = this.rules.traffic;
+    const { cornering, turnBrake, haste } = car.driver;
     const turning = ({ radius }: Way) => Math.sqrt(cornering * radius);
-    const limit = (lane: Lane) =>
-      (lane.approach.street.limitKmh / 3.6) * car.haste;
+    const limit = (lane: Lane) => (lane.approach.street.limitKmh / 3.6) * haste;
     if (leg.kind === "way")
       return Math.min(turning(leg), limit(leg.from), limit(leg.to));
     const before = (speed: number) =>
@@ -309,8 +372,12 @@ export class Traffic {
     const light = this.city.lightFor(leg.approach);
     if (car.holding === next) {
       const mustStop = light && light !== LightColor.Green;
-      if (!mustStop || brakingFor(car.speed, toEnd) > TOO_LATE)
-        return undefined;
+      const { reaction, amberBrake } = car.driver.habits;
+      // Road left once the foot is on the brake
+      const rest = toEnd - car.speed * (reaction + FOOT_TIME);
+      const tooLate =
+        rest < -LINE_SPACE / 2 || brakingFor(car.speed, rest) > amberBrake;
+      if (!mustStop || tooLate) return undefined;
       car.holding = undefined;
     } else if (
       toEnd < car.speed * 3 + 4 &&
@@ -372,13 +439,15 @@ export class Traffic {
     light: LightColor | undefined,
   ): boolean {
     if (light && light !== LightColor.Green) return false;
-    const { stopTime } = this.rules.traffic;
-    if (lane.approach.control === Control.Stop && car.waited < stopTime)
-      return false;
+    const { stopTime } = car.driver;
+    if (lane.approach.control === Control.Stop) {
+      if (stopTime > 0 && car.waited < stopTime) return false;
+      if (car.speed > ROLLING_STOP) return false;
+    }
     return (
       !this.cars.some(({ holding }) => holding && way.conflicts.has(holding)) &&
       this.hasRoom(car, way) &&
-      !this.mustYield(way) &&
+      !this.mustYield(car, way) &&
       !this.playerCrosses(car, way)
     );
   }
@@ -398,7 +467,7 @@ export class Traffic {
   }
 
   /** Somebody with priority is about to arrive */
-  private mustYield(way: Way): boolean {
+  private mustYield({ driver }: TrafficCar, way: Way): boolean {
     return this.cars.some((other) => {
       const { leg, next, toEnd, speed } = other;
       if (leg.kind !== "lane" || next.kind !== "way") return false;
@@ -407,7 +476,7 @@ export class Traffic {
       if (light && light !== LightColor.Green) return false;
       // Standing for long at a free line: that driver is letting others go
       if (speed < 1) return toEnd < 3 && other.waited < 2;
-      return toEnd < speed * this.rules.traffic.yieldTime;
+      return toEnd < speed * driver.yieldTime;
     });
   }
 
@@ -420,7 +489,7 @@ export class Traffic {
       heading.x * car.heading.x + heading.z * car.heading.z > 0.7;
     if (behind || Math.hypot(x, z) > PLAYER_RANGE) return false;
     const moving = Math.hypot(velocity.x, velocity.z) > 1;
-    const { yieldTime } = this.rules.traffic;
+    const { yieldTime } = car.driver;
     const seconds = moving ? (way.rank > 0 ? yieldTime : 1.5) : 0;
     for (let time = 0; time <= seconds; time += 0.3) {
       const spot = {

@@ -4,6 +4,8 @@
 
 ### Features
 
+- Drivers of four levels: rookies with an L on the car, normal, skilled and reckless. `game-config.json` sets how many there are of each, and their habits
+- Cars change lane on avenues to overtake
 - Sound, made by code without audio files: engine, tires that roll and squeal, wind, turn signals and hits
 - Other cars are heard where they are, and change pitch as they pass
 - From the driver's seat the car keeps part of the noise out

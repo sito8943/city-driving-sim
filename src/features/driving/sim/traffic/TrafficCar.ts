@@ -9,7 +9,9 @@ import {
 import { WHEEL_RADIUS } from "@/features/driving/sim/vehicle";
 
 import { BRAKE_LIGHT, CAR } from "./constants";
+import type { Driver } from "./Driver";
 import type { TrafficOptions } from "./options";
+import { LaneChange } from "./LaneChange";
 import type { Spot } from "./Path";
 import { Sway } from "./Sway";
 import { Turn, type Lane, type RoadUser, type Way } from "./types";
@@ -28,8 +30,7 @@ export class TrafficCar implements RoadUser {
   readonly pose = createPose();
   readonly body: RAPIER.RigidBody;
   readonly color: number;
-  /** From the slowest driver to the fastest, 0 to 1 */
-  private readonly temper: number;
+  readonly driver: Driver;
   private readonly options: Readonly<TrafficOptions>;
   private readonly blinkTime: () => number;
   leg: Lane | Way;
@@ -45,6 +46,12 @@ export class TrafficCar implements RoadUser {
   holding: Way | undefined;
   /** Time standing at the stop line (s) */
   waited = 0;
+  /** Lane it would like to change to, and for how long already (s) */
+  wish: { lane: Lane; time: number } | undefined;
+  /** On the way from the lane beside */
+  private change: LaneChange | undefined;
+  /** This driver does not signal the next turn */
+  forgetsSignal = false;
   /** Seconds since it was hit, or undefined while it drives */
   loose: number | undefined;
 
@@ -68,6 +75,7 @@ export class TrafficCar implements RoadUser {
     lane: Lane,
     random: () => number,
     colors: number,
+    driver: Driver,
     options: Readonly<TrafficOptions>,
     blinkTime: () => number,
   ) {
@@ -76,7 +84,7 @@ export class TrafficCar implements RoadUser {
     this.leg = lane;
     this.next = lane.ways[0];
     this.color = Math.floor(random() * colors);
-    this.temper = random();
+    this.driver = driver;
     this.clock = random();
     this.body = world.createRigidBody(
       rapier.RigidBodyDesc.dynamic().setCanSleep(false).setAngularDamping(0.6),
@@ -96,12 +104,6 @@ export class TrafficCar implements RoadUser {
     );
   }
 
-  /** Share of the speed limit this driver likes */
-  get haste(): number {
-    const { slowestDriver, fastestDriver } = this.options;
-    return slowestDriver + this.temper * (fastestDriver - slowestDriver);
-  }
-
   /** Distance from the front bumper to the end of the leg (m) */
   get toEnd(): number {
     return this.leg.path.length - this.at - CAR.halfLength;
@@ -110,6 +112,10 @@ export class TrafficCar implements RoadUser {
   /** Side it is going to turn to, when there is a choice */
   get signal(): TurnSignal {
     if (this.loose !== undefined) return TurnSignal.Hazard;
+    if (this.forgetsSignal) return TurnSignal.Off;
+    const side =
+      this.change?.side ?? (this.wish && this.sideOf(this.wish.lane));
+    if (side) return side;
     const way = this.leg.kind === "way" ? this.leg : this.next;
     if (way.kind !== "way" || way.from.ways.length < 2) return TurnSignal.Off;
     if (this.leg.kind === "lane" && this.toEnd > this.options.signalDistance)
@@ -138,7 +144,10 @@ export class TrafficCar implements RoadUser {
     const { length } = this.leg.path;
     if (distance < 0 && this.lastLeg)
       return this.lastLeg.path.at(this.lastLeg.path.length + distance);
-    if (distance <= length) return this.leg.path.at(distance);
+    if (distance <= length)
+      return this.change
+        ? this.change.spot(this.leg.path, distance)
+        : this.leg.path.at(distance);
     const beyond = distance - length;
     if (this.next.kind === "lane" || beyond <= this.next.path.length)
       return this.next.path.at(beyond);
@@ -157,6 +166,9 @@ export class TrafficCar implements RoadUser {
     this.sway.rest();
     this.holding = undefined;
     this.waited = 0;
+    this.wish = undefined;
+    this.change = undefined;
+    this.driver.forget();
     this.attach();
     this.aim();
     this.body.setTranslation({ x: this.x, y: 0, z: this.z }, true);
@@ -166,6 +178,32 @@ export class TrafficCar implements RoadUser {
     // Twice, so it is not drawn sliding from the old place
     follow(this.pose, this.body);
     follow(this.pose, this.body);
+  }
+
+  /** @returns whether it is between two lanes */
+  get changing(): boolean {
+    return this.change !== undefined;
+  }
+
+  /**
+   * Starts to move to the lane beside
+   * @param lane - parallel to its own
+   * @param way - where it goes after that lane
+   * @param length - road it takes (m)
+   */
+  changeLane(lane: Lane, way: Way, length: number): void {
+    this.change = new LaneChange(
+      this.leg.path,
+      lane.path,
+      this.sideOf(lane),
+      // The front wheels go first
+      this.at + CAR.axle,
+      length,
+    );
+    this.leg = lane;
+    this.lastLeg = undefined;
+    this.next = way;
+    this.wish = undefined;
   }
 
   /** Moves along the lane, by giving the body the speed that gets it there */
@@ -182,6 +220,8 @@ export class TrafficCar implements RoadUser {
     // Nothing pushes the body once the car stands still
     if (this.speed === 0) this.acceleration = Math.max(0, this.acceleration);
     this.at += this.speed * seconds;
+    if (this.change && this.at - CAR.axle > this.change.end)
+      this.change = undefined;
     this.wheelRotation += (this.speed * seconds) / WHEEL_RADIUS;
     this.aim();
     this.sway.step(
@@ -223,6 +263,7 @@ export class TrafficCar implements RoadUser {
   crash(): void {
     if (this.loose !== undefined) return;
     this.loose = 0;
+    this.wish = undefined;
     this.body.setGravityScale(1, true);
     this.body.lockRotations(false, true);
   }
@@ -248,7 +289,8 @@ export class TrafficCar implements RoadUser {
 
   /** Moves the foot toward what the driver wants, faster when it is urgent */
   private press(seconds: number): void {
-    const { brake, panic, pedal, slam } = this.options;
+    const { panic, slam } = this.options;
+    const { brake, pedal } = this.driver;
     const urgency = (-this.wanted - brake) / Math.max(0.1, panic - brake);
     const share = Math.min(1, Math.max(0, urgency));
     const reach = (pedal + share * Math.max(0, slam - pedal)) * seconds;
@@ -258,6 +300,13 @@ export class TrafficCar implements RoadUser {
     // The foot stays on the pedal until the car stands still
     const release = this.speed < rolling ? 0 : -off;
     this.slowing = this.acceleration < (this.slowing ? release : -on);
+  }
+
+  private sideOf(lane: Lane): "left" | "right" {
+    const { x, z } = lane.path.at(this.at);
+    const { heading } = lane.approach;
+    const left = (x - this.x) * heading.z - (z - this.z) * heading.x;
+    return left > 0 ? TurnSignal.Left : TurnSignal.Right;
   }
 
   private get rotation() {

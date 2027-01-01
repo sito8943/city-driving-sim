@@ -53,25 +53,37 @@ Wrong names or values are ignored and listed in the browser console.
 
 ### Everything else: `game-config.json`
 
-`public/game-config.json` holds the 122 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
+`public/game-config.json` holds the 182 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
 
-| Section         | What it controls                                   | Example                    |
-| --------------- | -------------------------------------------------- | -------------------------- |
-| `graphics`      | Sharpness, draw distances, shadows, sun, fog       | `"peopleDistance": 100`    |
-| `camera`        | Distance, height and opening of the views          | `"distance": 7`            |
-| `controls`      | Pedal speed, gamepad stick                         | `"stickDeadzone": 0.15`    |
-| `dashboard`     | Refresh rate, speed tolerance                      | `"speedTolerance": 5`      |
-| `sound`         | Volume of each thing, how closed the cabin is      | `"engine": 0.6`            |
-| `car`           | Weight, springs, tires, brakes, engine, gears      | `"mass": 1800`             |
-| `surfaces`      | Grip and drag of asphalt, kerb, sidewalk and grass | `"asphaltGrip": 0.6` (wet) |
-| `turnSignals`   | Blink speed, when they cancel                      | `"blinkTime": 0.4`         |
-| `trafficLights` | Seconds of green, amber and all red                | `"green": 8`               |
-| `traffic`       | How many cars, and how people drive them           | `"cars": 80`               |
-| `pedestrians`   | How many people, and how they walk                 | `"people": 200`            |
+| Section                                     | What it controls                                             | Example                    |
+| ------------------------------------------- | ------------------------------------------------------------ | -------------------------- |
+| `graphics`                                  | Sharpness, draw distances, shadows, sun, fog                 | `"peopleDistance": 100`    |
+| `camera`                                    | Distance, height and opening of the views                    | `"distance": 7`            |
+| `controls`                                  | Pedal speed, gamepad stick                                   | `"stickDeadzone": 0.15`    |
+| `dashboard`                                 | Refresh rate, speed tolerance                                | `"speedTolerance": 5`      |
+| `sound`                                     | Volume of each thing, how closed the cabin is                | `"engine": 0.6`            |
+| `car`                                       | Weight, springs, tires, brakes, engine, gears                | `"mass": 1800`             |
+| `surfaces`                                  | Grip and drag of asphalt, kerb, sidewalk and grass           | `"asphaltGrip": 0.6` (wet) |
+| `turnSignals`                               | Blink speed, when they cancel                                | `"blinkTime": 0.4`         |
+| `trafficLights`                             | Seconds of green, amber and all red                          | `"green": 8`               |
+| `traffic`                                   | How many cars, and how people drive them                     | `"cars": 80`               |
+| `rookies`, `normals`, `skilled`, `reckless` | How many drivers of each level (`share`), and how they drive | `"share": 5`               |
+| `pedestrians`                               | How many people, and how they walk                           | `"people": 200`            |
 
 Units, ranges and the meaning of every number are in the `options.ts` file of each part. Numbers out of range are moved to the closest limit.
 
 The picture loses sharpness on its own when a device cannot reach `targetFps`, and gets it back when it can. For a fixed sharpness, set `minPixelRatio` and `maxPixelRatio` to the same number.
+
+### Drivers
+
+| Level      | How they drive                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------ |
+| `rookies`  | Green L on the back. Slow, big gaps, late and hard braking, takes long to get going, often forgets to signal |
+| `normals`  | Keeps the limit and the distance, signals, overtakes now and then                                            |
+| `skilled`  | Smooth, gets going at once, always signals, overtakes early                                                  |
+| `reckless` | 35% over the limit, close behind you, goes on at amber, rolls over stop signs, seldom signals, cuts in       |
+
+`share` says how many there are of each, compared with the others. For a city of bad drivers, set it to 0 in all but `reckless`. Most other numbers multiply the same number of `traffic`.
 
 ## Roadmap
 
@@ -79,13 +91,10 @@ The picture loses sharpness on its own when a device cannot reach `targetFps`, a
 2. Small city: blocks, traffic lights, signs (done)
 3. Traffic and pedestrians (done)
 4. Sound: engine, tires, wind, turn signals, other cars (done)
-5. Drivers of different levels, mixed in traffic. How many of each is set in `game-config.json`
-   - Rookie: slow and unsure, big gaps, late and hard braking, forgets signals, takes long to go at a green light
-   - Normal: today's drivers
-   - Skilled: smooth, looks far ahead, keeps the flow
-   - Reckless: too fast, too close, jumps the amber light, cuts in
-6. Road rules and police. Breaking a rule costs nothing by itself: penalties come at the end, and only if the authorities caught you. They also go after reckless drivers
-7. Weather and night
-8. Steering wheel and pedals
+5. Drivers of different levels, mixed in traffic (done)
+6. Highway: fast lanes, ramps, guard rails and signs. Traffic at 120 that overtakes
+7. Road rules and police. Breaking a rule costs nothing by itself: penalties come at the end, and only if the authorities caught you. They also go after reckless drivers
+8. Weather and night
+9. Steering wheel and pedals
 
 Backlog, not planned yet: missions (driving test, taxi, deliveries).
