@@ -5,12 +5,9 @@ import { beforeAll, expect, it } from "vitest";
 import { watchHighway } from "@/test/highwayTraffic";
 import { initPhysics } from "@/test/simHarness";
 
-/** Minutes of traffic take long on a busy computer (ms) */
-const timeout = 180_000;
-
 beforeAll(initPhysics);
 
-it("traffic gets on the ring, passes, and gets out", { timeout }, () => {
+it("traffic gets on the ring, passes, and gets out", () => {
   const { report, where, traffic } = watchHighway(
     new Vector3(300, 0.05, 300),
     3,
