@@ -9,6 +9,7 @@ import {
 } from "@/features/driving/sim/city";
 import type { PoliceOptions } from "@/features/driving/sim/police/options";
 import type { Hit } from "@/features/driving/sim/rules";
+import type { Conditions } from "@/features/driving/sim/weather";
 import { seededRandom } from "@/features/driving/sim/random";
 import { SurfaceKind } from "@/features/driving/sim/surface";
 import type { SignalOptions } from "@/features/driving/sim/turnSignals";
@@ -57,6 +58,7 @@ export type TrafficRules = Readonly<DriverLevels> & {
   pedestrians: Readonly<PeopleOptions>;
   turnSignals: Readonly<SignalOptions>;
   police: Readonly<PoliceOptions>;
+  conditions: Readonly<Conditions>;
 };
 
 /** What a driver has to keep away from, and how fast it gets away */
@@ -357,8 +359,8 @@ export class Traffic {
   }
 
   private think(car: TrafficCar, seconds: number): void {
-    const { space, panic, firmness } = this.rules.traffic;
-    const { accelerate, brake, headway, lineHeadway } = car.driver;
+    const { space, firmness } = this.rules.traffic;
+    const { accelerate, brake, headway, lineHeadway, panic } = car.driver;
     const wanted = this.comfortableSpeed(car);
     const free = (car.speed / wanted) ** 4;
     /** Braking that just avoids everything ahead (m/s2) */

@@ -30,6 +30,9 @@ export { CAR_COLORS, DriverLevel, POLICE_COLOR } from "./traffic";
 export type { DriverLevels, TrafficCar, Walker } from "./traffic";
 export { TurnSignal } from "./turnSignals";
 export type { LitSides } from "./turnSignals";
+export { Beam } from "./headlights";
+export { heightOf, DayTime, WeatherChoice, WeatherKind } from "./weather";
+export type { Weather } from "./weather";
 export { GearboxMode } from "./powertrain";
 export {
   clamp,

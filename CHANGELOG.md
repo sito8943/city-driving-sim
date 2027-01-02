@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- Day and night. The sun moves across the sky, and at night there are street lamps, lit windows, stars and a moon
+- Weather: clear, cloudy, rain, fog, or one that changes by itself. Choose it and the time of day in the pause menu
+- Wet roads have less grip, and at high speed tires float on the water. Other drivers slow down, keep more distance and turn their lights on
+- Headlights with low and high beam (L and K, or D-pad up), which go on by themselves. Driving without them when they are needed is an offence
+- Drops on the windscreen, wipers, and the sound of rain and of water under the tires
+- Clock and lights on the dashboard
+- `game-config.json`: section `weather`, and lights and sight in `graphics`. `car-flags.json`: switches `weather`, `dayNight` and `autoLights`
+
+### Changed
+
+- `game-config.json`: `sunHeight` and `sunDirection` moved from `graphics` to `weather`
+- The list of keys in the pause menu has two columns
+
 ## 0.4.0 - Unreleased
 
 ### Features

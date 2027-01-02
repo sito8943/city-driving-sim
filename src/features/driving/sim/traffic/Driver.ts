@@ -5,10 +5,13 @@ import {
   type LevelOptions,
 } from "./levels";
 import { HumanError } from "./HumanError";
+import type { Conditions } from "@/features/driving/sim/weather";
 import type { TrafficOptions } from "./options";
 
 type DriverRules = Readonly<DriverLevels> & {
   traffic: Readonly<TrafficOptions>;
+  /** What the weather does to everybody */
+  conditions: Readonly<Conditions>;
 };
 
 /** What a driver wanted some time ago (m/s2) */
@@ -56,6 +59,7 @@ export class Driver {
     return (
       (slowestDriver + this.temper * (fastestDriver - slowestDriver)) *
       this.habits.speed *
+      this.rules.conditions.speed *
       this.hurry
     );
   }
@@ -65,11 +69,16 @@ export class Driver {
   }
 
   get brake(): number {
-    return this.rules.traffic.brake * this.habits.brake;
+    return this.rules.traffic.brake * this.habits.brake * this.grip;
   }
 
   get turnBrake(): number {
-    return this.rules.traffic.turnBrake * this.habits.brake;
+    return this.rules.traffic.turnBrake * this.habits.brake * this.grip;
+  }
+
+  /** Hardest braking the road allows (m/s2) */
+  get panic(): number {
+    return this.rules.traffic.panic * this.grip;
   }
 
   get pedal(): number {
@@ -77,11 +86,15 @@ export class Driver {
   }
 
   get cornering(): number {
-    return this.rules.traffic.cornering * this.habits.cornering * this.hurry;
+    const { cornering } = this.rules.traffic;
+    return cornering * this.habits.cornering * this.hurry * this.grip;
   }
 
   get headway(): number {
-    return (this.rules.traffic.headway * this.habits.headway) / this.hurry;
+    const { traffic, conditions } = this.rules;
+    return (
+      (traffic.headway * this.habits.headway * conditions.headway) / this.hurry
+    );
   }
 
   get lineHeadway(): number {
@@ -121,6 +134,10 @@ export class Driver {
     this.thoughts = [];
     this.hesitated = 0;
     this.error.forget();
+  }
+
+  private get grip(): number {
+    return this.rules.conditions.grip;
   }
 
   private levelNow(): DriverLevel {

@@ -1,4 +1,4 @@
-import type { LitSides, SpeedNotice } from "@/features/driving/sim";
+import type { Beam, LitSides, SpeedNotice } from "@/features/driving/sim";
 
 /** What the instruments show besides speed and revs */
 export type DashboardReadings = {
@@ -12,6 +12,9 @@ export type DashboardReadings = {
   handbrake: boolean;
   /** Turn signal arrows */
   arrows: LitSides;
+  beam: Beam;
+  /** Hour of the day, 0 to 24 */
+  hour: number;
   notice: SpeedNotice | undefined;
   tooFast: boolean;
 };

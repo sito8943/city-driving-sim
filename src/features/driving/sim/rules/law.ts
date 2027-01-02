@@ -6,6 +6,7 @@ const FINES: Record<Exclude<Offense, "speeding">, Fine> = {
   stopSign: { euros: 200, points: 4 },
   wrongWay: { euros: 500, points: 6 },
   sidewalk: { euros: 200, points: 0 },
+  noLights: { euros: 200, points: 0 },
   crash: { euros: 200, points: 0 },
   person: { euros: 500, points: 6 },
   flight: { euros: 500, points: 6 },

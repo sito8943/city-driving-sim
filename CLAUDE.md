@@ -13,7 +13,7 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 
 ## Structure (`src/features/driving/`)
 
-- `sim/`: `tire` (combined slip + relaxation), `powertrain` (engine, clutch, gearbox), `vehicle` (suspension, ABS, TC), `place` (what any place offers), `track` and `city` (the two places), `highway` (ring and long straight around the city), `surface` (grip), `traffic` (lanes, footpaths, other cars and people; city only), `rules` (what breaks the law, and its price), `police` (who saw it, chases), `DrivingSim` (Rapier world, 120 Hz fixed step)
+- `sim/`: `tire` (combined slip + relaxation), `powertrain` (engine, clutch, gearbox), `vehicle` (suspension, ABS, TC), `place` (what any place offers), `track` and `city` (the two places), `highway` (ring and long straight around the city), `surface` (grip), `weather` (clock, rain, fog), `headlights`, `traffic` (lanes, footpaths, other cars and people; city only), `rules` (what breaks the law, and its price), `police` (who saw it, chases), `DrivingSim` (Rapier world, 120 Hz fixed step)
 - `speed/` names of speeds, `input/` keyboard and gamepad, `render/` Three.js, `setup/` saved car setup, `audio/` sound, `flags/` live switches, `config/` live numbers, `game/` frame loop, `components/` + `pages/` UI
 
 ## Conventions
@@ -59,6 +59,12 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 - Roads can pass over each other: compare heights (`LEVEL`) before saying that two things are close.
 - For traffic a highway lane is a `Strip` (no junction) and a city lane is a `Lane`. Choices of drivers there are in `sim/traffic/highwayDriving.ts`; `Population` decides how many cars are in each, and only moves them out of sight.
 - Solids go to the physics engine as compound shapes. Never one collider each: the engine looks at all of them in every step.
+
+## Weather and night
+
+- `sim/weather` decides everything (clock, sun, rain, water on the road, darkness) and `render/weather` only shows it. Traffic reads `conditions`, and tires get their grip from `Weather.gripOn`.
+- Street lamps and lamps of other cars are not real lights: hundreds would be too slow. `WorldLook` adds them, and the water, to the shader of every material. Call `look.apply` for everything new in the scene, or it stays dark and dry. Something that shines at night uses `glowsAtNight`.
+- The only real lamp is `BeamLight`, always in the scene: lights that come and go make every shader compile again.
 
 ## Drawing only what is seen
 

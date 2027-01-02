@@ -25,6 +25,7 @@ import {
 import { InstrumentPanel } from "./InstrumentPanel";
 import { Mirror } from "./Mirror";
 import { createInterior, createSteeringWheel } from "./parts";
+import { Windscreen } from "./Windscreen";
 import type { DashboardReadings } from "./types";
 
 /** How tightly the drawn wheel follows the real one (1/s) */
@@ -33,6 +34,7 @@ const HANDS = 28;
 /** What the driver sees: dashboard, steering wheel, mirrors and bonnet */
 export class Cockpit {
   readonly root = new Group();
+  readonly windscreen = new Windscreen();
   private readonly panel = new InstrumentPanel();
   private readonly steeringWheel = createSteeringWheel();
   private readonly hands = new Follower(HANDS);
@@ -41,7 +43,7 @@ export class Cockpit {
 
   constructor() {
     this.root.position.set(0, -MASS_HEIGHT, BODY_SHIFT);
-    this.root.add(createInterior());
+    this.root.add(createInterior(), this.windscreen.root);
     this.addInstruments();
     this.mirrors = [this.createRoomMirror(), this.createDoorMirror()];
   }

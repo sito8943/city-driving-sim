@@ -1,4 +1,4 @@
-export { CarModel } from "./CarModel";
+export { CarModel, LAMP_GLOW } from "./CarModel";
 export {
   beam,
   BODY_SHIFT,

@@ -25,6 +25,7 @@ import {
   STOCK_SIGNALS,
   type SignalOptions,
 } from "./turnSignals";
+import { STOCK_WEATHER, WEATHER_OPTIONS, type WeatherOptions } from "./weather";
 import { CAR_OPTIONS, STOCK_CAR, type CarOptions } from "./vehicle";
 
 /** Everything that can be configured in the simulation */
@@ -39,6 +40,7 @@ export const SIM_OPTIONS = {
   pedestrians: PEOPLE_OPTIONS,
   rules: RULE_OPTIONS,
   police: POLICE_OPTIONS,
+  weather: WEATHER_OPTIONS,
 } as const;
 
 export type SimOptions = DriverLevels & {
@@ -51,6 +53,7 @@ export type SimOptions = DriverLevels & {
   pedestrians: PeopleOptions;
   rules: RuleOptions;
   police: PoliceOptions;
+  weather: WeatherOptions;
 };
 
 export const STOCK_SIM: Readonly<SimOptions> = {
@@ -64,6 +67,7 @@ export const STOCK_SIM: Readonly<SimOptions> = {
   pedestrians: STOCK_PEOPLE,
   rules: STOCK_RULES,
   police: STOCK_POLICE,
+  weather: STOCK_WEATHER,
 };
 
 /** An empty city, to try the car on its own */

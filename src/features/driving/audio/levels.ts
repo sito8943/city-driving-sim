@@ -73,6 +73,15 @@ export const roadVolume = (speed: number, surface: SurfaceKind): number =>
   clamp(Math.abs(speed) / 35, 0, 1) ** 0.6 *
   (surface === SurfaceKind.Grass ? 2.4 : 1);
 
+/**
+ * Water that the tires throw: nothing when walking, loud on a wet highway
+ * @param speed - of the car (m/s)
+ * @param water - on the road, 0 to 1
+ * @returns volume, 0 to 1
+ */
+export const sprayVolume = (speed: number, water: number): number =>
+  water * clamp(Math.abs(speed) / 30, 0, 1) ** 1.2;
+
 /** @returns volume of the wind, 0 to 1 */
 export const windVolume = (speed: number): number =>
   clamp(Math.abs(speed) / 45, 0, 1.3) ** 2;

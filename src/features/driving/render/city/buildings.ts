@@ -2,14 +2,21 @@ import { Group, Mesh, MeshStandardMaterial } from "three";
 
 import { FLOOR, GROUND_FLOOR, type Building } from "@/features/driving/sim";
 
+import { glowsAtNight } from "../weather";
 import { FaceBuilder } from "./FaceBuilder";
 import {
   FACADE_TILE,
   facadeTexture,
+  LIT_TILES,
+  litShopTexture,
+  litWindowsTexture,
   SHOP_TILE,
   shopTexture,
   STYLES,
 } from "./textures";
+
+/** Strength of the light behind a window at night */
+const WINDOW_GLOW = 0.65;
 
 const CORNICE = { out: 0.35, height: 0.5 };
 
@@ -20,6 +27,8 @@ const walls = (
   bottom: number,
   top: number,
   tile: { width: number; height: number },
+  /** Whole pictures to skip, so that two walls do not look the same */
+  skip: (wall: number) => number = () => 0,
 ): void => {
   const sides = [
     [minX, maxZ, maxX, maxZ],
@@ -27,7 +36,7 @@ const walls = (
     [maxX, minZ, minX, minZ],
     [minX, minZ, minX, maxZ],
   ] as const;
-  for (const [fromX, fromZ, toX, toZ] of sides) {
+  for (const [wall, [fromX, fromZ, toX, toZ]] of sides.entries()) {
     const length = Math.hypot(toX - fromX, toZ - fromZ);
     faces.add(
       [
@@ -39,6 +48,8 @@ const walls = (
       // Whole windows only
       Math.max(1, Math.round((length / tile.width) * 2) / 2),
       (top - bottom) / tile.height,
+      skip(wall) % 5,
+      skip(wall),
     );
   }
 };
@@ -48,16 +59,20 @@ export const createBuildings = (buildings: readonly Building[]): Group => {
   const facades = STYLES.map(() => new FaceBuilder());
   const shops = new FaceBuilder();
   const roofs = new FaceBuilder();
-  for (const building of buildings) {
+  for (const [index, building] of buildings.entries()) {
     const { minX, maxX, minZ, maxZ, height, style } = building;
     walls(shops, building, 0, GROUND_FLOOR, {
       width: SHOP_TILE,
       height: GROUND_FLOOR,
     });
-    walls(facades[style], building, GROUND_FLOOR, height, {
-      width: FACADE_TILE.width,
-      height: FLOOR * 2,
-    });
+    walls(
+      facades[style],
+      building,
+      GROUND_FLOOR,
+      height,
+      { width: FACADE_TILE.width, height: FLOOR * 2 },
+      (wall) => (index * 3 + wall * 5) % LIT_TILES,
+    );
     const { out } = CORNICE;
     const top = height + CORNICE.height;
     const eaves = {
@@ -80,21 +95,35 @@ export const createBuildings = (buildings: readonly Building[]): Group => {
     ]);
   }
   const group = new Group();
+  const litWindows = litWindowsTexture();
   facades.forEach((faces, style) =>
     group.add(
       new Mesh(
         faces.build(),
-        new MeshStandardMaterial({
-          map: facadeTexture(STYLES[style]),
-          roughness: 0.85,
-        }),
+        glowsAtNight(
+          new MeshStandardMaterial({
+            map: facadeTexture(STYLES[style]),
+            emissive: 0xffffff,
+            emissiveMap: litWindows,
+            roughness: 0.85,
+          }),
+          WINDOW_GLOW,
+        ),
       ),
     ),
   );
   group.add(
     new Mesh(
       shops.build(),
-      new MeshStandardMaterial({ map: shopTexture(), roughness: 0.7 }),
+      glowsAtNight(
+        new MeshStandardMaterial({
+          map: shopTexture(),
+          emissive: 0xffffff,
+          emissiveMap: litShopTexture(),
+          roughness: 0.7,
+        }),
+        WINDOW_GLOW,
+      ),
     ),
     new Mesh(
       roofs.build(),

@@ -22,6 +22,12 @@ export type CarFeatures = VehicleFeatures &
     police: boolean;
     /** People on the sidewalks */
     pedestrians: boolean;
+    /** Rain, fog and clouds. Off: always clear and dry */
+    weather: boolean;
+    /** The clock goes on, from day to night. Off: always midday */
+    dayNight: boolean;
+    /** Headlights go on and off by themselves */
+    autoLights: boolean;
     /** Everything that is heard */
     sound: boolean;
   };

@@ -21,6 +21,21 @@
       "city": "City",
       "track": "Test track"
     },
+    "time": "Time",
+    "times": {
+      "dawn": "Dawn",
+      "day": "Day",
+      "dusk": "Dusk",
+      "night": "Night"
+    },
+    "weather": "Weather",
+    "weathers": {
+      "clear": "Clear",
+      "cloudy": "Cloudy",
+      "rain": "Rain",
+      "fog": "Fog",
+      "changing": "Changing"
+    },
     "finish": "End drive"
   },
   "controls": {
@@ -32,6 +47,7 @@
     "shift": "Gear down / up",
     "signals": "Turn signal left / right",
     "hazard": "Hazard lights",
+    "lights": "Lights / high beam",
     "camera": "Change camera",
     "sound": "Sound on / off",
     "tuning": "Car setup",
@@ -43,6 +59,8 @@
     "tractionControl": "TC",
     "stability": "ESC",
     "handbrake": "P",
+    "lowBeam": "LOW",
+    "highBeam": "HIGH",
     "lateral": "Cornering",
     "forward": "Accel / brake"
   },
@@ -148,6 +166,7 @@
       "stopSign": "Did not stop at a stop sign",
       "wrongWay": "Drove on the wrong side",
       "sidewalk": "Drove on the sidewalk",
+      "noLights": "Drove without lights",
       "crash": "Hit another car",
       "person": "Ran over a person",
       "flight": "Ran away from the police"

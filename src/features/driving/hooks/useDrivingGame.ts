@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { DrivingGame } from "@/features/driving/game";
 import type { GameConfig } from "@/features/driving/config";
 import type { CarFlags } from "@/features/driving/flags";
+import type { Sky } from "@/features/driving/setup";
 import type { CarSetup, PlaceId } from "@/features/driving/sim";
 
 export const GameStatus = {
@@ -21,14 +22,15 @@ type Options = {
   config: Readonly<GameConfig>;
   paused: boolean;
   sound: boolean;
+  sky: Sky;
   onPause: () => void;
   onToggleTuning: () => void;
   onToggleSound: () => void;
 };
 
 /**
- * Starts the game on a canvas and keeps setup, flags, config, sound and pause in sync
- * @param options - canvas, place, setup, flags, config, sound, pause state and command handlers
+ * Starts the game on a canvas and keeps setup, flags, config, sky, sound and pause in sync
+ * @param options - canvas, place, setup, flags, config, sky, sound, pause state and command handlers
  * @returns the running game, or null while loading or after a failure
  */
 export const useDrivingGame = ({
@@ -39,6 +41,7 @@ export const useDrivingGame = ({
   config,
   paused,
   sound,
+  sky,
   onPause,
   onToggleTuning,
   onToggleSound,
@@ -97,6 +100,7 @@ export const useDrivingGame = ({
   useEffect(() => game?.configure(config), [game, config]);
   useEffect(() => game?.applyFlags(flags), [game, flags]);
   useEffect(() => game?.setPaused(paused), [game, paused]);
+  useEffect(() => game?.setSky(sky), [game, sky]);
   useEffect(() => game?.setSound(sound), [game, sound]);
 
   return { game, status };

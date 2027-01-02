@@ -10,6 +10,7 @@ import {
   ReverseAssist,
 } from "@/features/driving/input";
 import { SceneRenderer } from "@/features/driving/render";
+import type { Sky } from "@/features/driving/setup";
 import {
   createPlace,
   DrivingSim,
@@ -103,6 +104,13 @@ export class DrivingGame {
 
   readonly getTelemetry = (): Telemetry => this.telemetry;
 
+  /** What the player chose. The clock starts again from there */
+  setSky({ weather, time }: Sky): void {
+    this.sim.setSky(weather, time);
+    this.outdated = true;
+    this.recorder?.add("sky", { weather, time });
+  }
+
   setPaused(paused: boolean): void {
     this.paused = paused;
     this.input.enabled = !paused;
@@ -142,6 +150,10 @@ export class DrivingGame {
       traffic.peopleEnabled = flags.features.pedestrians;
     }
     if (this.sim.police) this.sim.police.enabled = flags.features.police;
+    const { weather, headlights } = this.sim;
+    weather.weatherOn = flags.features.weather;
+    weather.clockOn = flags.features.dayNight;
+    headlights.automatic = flags.features.autoLights;
     if (!flags.features.turnSignals) this.sim.signals.off();
     this.followSound();
     this.recorder?.add("flags", flags);
@@ -197,6 +209,12 @@ export class DrivingGame {
         break;
       case DriverCommand.Hazard:
         this.signal(TurnSignal.Hazard);
+        break;
+      case DriverCommand.Lights:
+        this.sim.headlights.toggle();
+        break;
+      case DriverCommand.HighBeam:
+        this.sim.headlights.toggleHigh();
         break;
       case DriverCommand.Sound:
         this.handlers.onToggleSound();
@@ -274,7 +292,7 @@ export class DrivingGame {
   }
 
   private record(input: DriverInput): void {
-    const { vehicle, carPose, place } = this.sim;
+    const { vehicle, carPose, place, weather } = this.sim;
     const { x, z } = carPose.position;
     this.recorder?.add("state", {
       ...this.telemetry,
@@ -286,12 +304,14 @@ export class DrivingGame {
       surface: place.surfaceAt(x, z),
       fromCenter: Math.min(999, place.distanceToCenter(x, z)),
       place: place.id,
+      weather: weather.now,
+      water: weather.water,
       setup: vehicle.setup,
     });
   }
 
   private readTelemetry(input: DriverInput): Telemetry {
-    const { vehicle, carPose, place, signals } = this.sim;
+    const { vehicle, carPose, place, signals, headlights, weather } = this.sim;
     this.heading.set(0, 0, 1).applyQuaternion(carPose.rotation);
     const speed = Math.abs(vehicle.forwardSpeed) * 3.6;
     const notice = this.flags.features.signAlert
@@ -310,6 +330,8 @@ export class DrivingGame {
       stability: vehicle.stabilityActive,
       signal: signals.active,
       arrows: signals.lit,
+      beam: headlights.beam,
+      hour: weather.hour,
       notice,
       tooFast:
         !!notice && speed > notice.kmh + this.config.dashboard.speedTolerance,

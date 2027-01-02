@@ -9,7 +9,7 @@ import {
   SRGBColorSpace,
 } from "three";
 
-import { SignKind, type SpeedNotice } from "@/features/driving/sim";
+import { Beam, SignKind, type SpeedNotice } from "@/features/driving/sim";
 
 import { CLUSTER } from "./constants";
 import type { DashboardReadings } from "./types";
@@ -29,8 +29,17 @@ const INK = "#eef2f6";
 const MUTED = "#8b95a1";
 const AMBER = "#ffae2b";
 const GREEN = "#2fd46f";
+const BLUE = "#4d8dff";
 const UNLIT = "#2a3038";
 const BLINK = 350;
+
+const pad = (value: number) => String(value).padStart(2, "0");
+
+/** @param hour - of the day, 0 to 24 */
+const clockText = (hour: number): string => {
+  const minutes = Math.floor(hour * 60);
+  return `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}`;
+};
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
@@ -85,6 +94,8 @@ export class InstrumentPanel {
       readings.stability,
       readings.handbrake,
       readings.arrows,
+      readings.beam,
+      clockText(readings.hour),
       readings.notice?.kmh,
       readings.notice?.kind,
       lit,
@@ -202,6 +213,11 @@ export class InstrumentPanel {
     this.drawArrow(1, readings.arrows.right);
     if (notice && lit) this.drawNotice(notice, readings.tooFast);
 
+    context.fillStyle = MUTED;
+    context.font = "34px Arial, sans-serif";
+    context.fillText(clockText(readings.hour), middle, 62);
+    if (readings.beam !== Beam.Off) this.drawBeam(readings.beam);
+
     const lights: Array<[string, boolean]> = [
       ["ABS", readings.abs],
       ["TC", readings.tractionControl],
@@ -213,6 +229,25 @@ export class InstrumentPanel {
       context.fillStyle = on ? AMBER : UNLIT;
       context.fillText(label, middle + (index - 1.5) * 84, 438);
     });
+  }
+
+  /** Green lamp with rays that go down, or a blue one with straight rays */
+  private drawBeam(beam: Beam): void {
+    const { context } = this;
+    const [x, y] = [WIDTH / 2 + 118, 62];
+    const color = beam === Beam.High ? BLUE : GREEN;
+    context.fillStyle = color;
+    context.beginPath();
+    context.arc(x, y, 20, -Math.PI / 2, Math.PI / 2);
+    context.fill();
+    context.strokeStyle = color;
+    context.lineWidth = 5;
+    for (const ray of [-13, 0, 13]) {
+      context.beginPath();
+      context.moveTo(x - 8, y + ray);
+      context.lineTo(x - 36, y + ray + (beam === Beam.High ? 0 : 9));
+      context.stroke();
+    }
   }
 
   /** @param side - where it points: -1 left, 1 right */

@@ -19,6 +19,8 @@ export const KEYS: Partial<Record<string, KeyBinding>> = {
   KeyZ: { command: DriverCommand.SignalLeft },
   KeyX: { command: DriverCommand.SignalRight },
   KeyH: { command: DriverCommand.Hazard },
+  KeyL: { command: DriverCommand.Lights },
+  KeyK: { command: DriverCommand.HighBeam },
   KeyM: { command: DriverCommand.Sound },
   Escape: { command: DriverCommand.Pause },
 };
@@ -37,6 +39,7 @@ export const PAD_BUTTONS = {
     [14, DriverCommand.SignalLeft],
     [15, DriverCommand.SignalRight],
     [13, DriverCommand.Hazard],
+    [12, DriverCommand.Lights],
   ],
 } as const;
 
@@ -50,6 +53,7 @@ export const CONTROL_HINTS = [
   ["shift", "Q / E"],
   ["signals", "Z / X"],
   ["hazard", "H"],
+  ["lights", "L / K"],
   ["camera", "C"],
   ["sound", "M"],
   ["tuning", "T"],

@@ -42,6 +42,8 @@ export class Police {
   readonly record: Deed[] = [];
   /** Off: rules are still counted, but nobody minds */
   enabled = true;
+  /** The player drives without lights when they are needed */
+  unlit = false;
   readonly patrols: Patrols;
   private readonly beat: Beat;
   private readonly rules: RuleWatch;
@@ -107,7 +109,7 @@ export class Police {
     const { player } = this.traffic;
     this.rules.watch(
       passed,
-      { position: player, velocity: player.velocity },
+      { position: player, velocity: player.velocity, unlit: this.unlit },
       this.traffic.takeHits(),
     );
     if (this.outcome) this.outcome.age += passed;

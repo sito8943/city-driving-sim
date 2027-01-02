@@ -26,6 +26,7 @@ import {
 } from "@/features/driving/sim";
 
 import { StaticInstances } from "../visibility";
+import { glowsAtNight, LAMP_COLOR } from "../weather";
 import {
   arrowTexture,
   crossingTexture,
@@ -83,7 +84,14 @@ export const createLamps = (lamps: readonly Post[]): Group => {
     repeat(arm, metal, lamps),
     repeat(
       head,
-      new MeshStandardMaterial({ color: 0xd9dcdd, roughness: 0.4 }),
+      glowsAtNight(
+        new MeshStandardMaterial({
+          color: 0xd9dcdd,
+          emissive: LAMP_COLOR,
+          roughness: 0.4,
+        }),
+        5,
+      ),
       lamps,
     ),
   );

@@ -13,6 +13,9 @@
     "traffic": true,
     "police": true,
     "pedestrians": true,
+    "weather": true,
+    "dayNight": true,
+    "autoLights": true,
     "sound": true
   },
   "tuning": {

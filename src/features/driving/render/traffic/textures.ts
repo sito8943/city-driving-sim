@@ -29,3 +29,21 @@ export const learnerTexture = (): CanvasTexture =>
     context.fillRect(38, 20, 20, 88);
     context.fillRect(38, 90, 56, 18);
   });
+
+/** Light of two headlights on a road: it starts below and opens upwards */
+export const beamTexture = (): CanvasTexture =>
+  draw(128, (context) => {
+    const image = context.createImageData(128, 128);
+    for (let row = 0; row < 128; row += 1)
+      for (let column = 0; column < 128; column += 1) {
+        const ahead = 1 - row / 127;
+        const half = 0.2 + 0.3 * Math.sqrt(ahead);
+        const side = Math.abs(column / 127 - 0.5) / half;
+        const across = Math.max(0, 1 - side * side) ** 1.5;
+        const along = Math.min(1, ahead * 7) * (1 - ahead) ** 1.4;
+        const at = (row * 128 + column) * 4;
+        image.data.fill(255 * across * along, at, at + 3);
+        image.data[at + 3] = 255;
+      }
+    context.putImageData(image, 0, 0);
+  });

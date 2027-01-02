@@ -380,8 +380,8 @@ export class TrafficCar implements RoadUser {
 
   /** Moves the foot toward what the driver wants, faster when it is urgent */
   private press(seconds: number): void {
-    const { panic, slam } = this.options;
-    const { brake, pedal } = this.driver;
+    const { slam } = this.options;
+    const { brake, panic, pedal } = this.driver;
     const urgency = (-this.wanted - brake) / Math.max(0.1, panic - brake);
     const share = Math.min(1, Math.max(0, urgency));
     const reach = (pedal + share * Math.max(0, slam - pedal)) * seconds;

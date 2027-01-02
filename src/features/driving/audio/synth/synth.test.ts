@@ -4,6 +4,7 @@ import { LOOP_LEVEL } from "./constants";
 import {
   engineLoop,
   noiseLoop,
+  rainLoop,
   relayClick,
   SIREN_NOTES,
   sirenLoop,
@@ -55,6 +56,7 @@ it("repeats without a click, always with the same strength", () => {
     engineLoop({ rpm: 850, load: 0, sampleRate }),
     engineLoop({ rpm: 5800, load: 1, sampleRate }),
     noiseLoop(sampleRate),
+    rainLoop(sampleRate),
     squealLoop(sampleRate),
   ]) {
     let largest = 0;

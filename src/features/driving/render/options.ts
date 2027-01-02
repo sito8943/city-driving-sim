@@ -19,15 +19,25 @@ export const GRAPHICS_OPTIONS = {
   trackShadows: number(38, 15, 300),
   /** Sharpness of the shadows (pixels per meter) */
   shadowDetail: number(27, 2, 100),
-  /** Height of the sun, and where it is seen from above (degrees) */
-  sunHeight: number(57, 5, 90),
-  sunDirection: number(-125, -360, 360),
+  /** Strength of each light. The sun moves with `weather` */
   sunLight: number(3.1, 0, 10),
   skyLight: number(0.9, 0, 5),
+  moonLight: number(0.35, 0, 5),
+  /** Share of `skyLight` that is left at night */
+  nightSky: number(0.2, 0, 1),
+  streetLamps: number(2.2, 0, 20),
+  headlights: number(420, 0, 5000),
+  /** How bright the picture is, by day and at night */
   exposure: number(0.6, 0.05, 3),
-  /** Fog starts and hides everything (m) */
+  nightExposure: number(0.85, 0.05, 3),
+  /** Haze of a clear day starts and hides everything (m) */
   fogStart: number(180, 0, 2000),
   fogEnd: number(900, 20, 5000),
+  /** Nothing is seen beyond, in heavy rain and in fog (m) */
+  rainSight: number(420, 30, 5000),
+  fogSight: number(120, 15, 5000),
+  /** Falling drops around the camera */
+  rainDrops: number(6000, 0, 12000),
 } as const;
 
 export const CAMERA_OPTIONS = {

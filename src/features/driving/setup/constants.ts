@@ -2,6 +2,7 @@ import type { NumericSetting, SettingRange } from "./types";
 
 export const SETUP_STORAGE_KEY = "city-driving-sim:setup";
 export const PLACE_STORAGE_KEY = "city-driving-sim:place";
+export const SKY_STORAGE_KEY = "city-driving-sim:sky";
 export const SOUND_STORAGE_KEY = "city-driving-sim:sound";
 
 /** Driver aids the player can switch */

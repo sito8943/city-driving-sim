@@ -10,6 +10,8 @@ export const SOUND_OPTIONS = {
   /** Tires that roll */
   road: number(1, 0, 4),
   wind: number(1, 0, 4),
+  /** Rain on the road and on the roof, and water under the tires */
+  rain: number(1, 0, 4),
   /** Click of the turn signals */
   signals: number(1, 0, 4),
   /** Bumps and hits */

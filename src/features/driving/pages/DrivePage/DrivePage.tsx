@@ -28,10 +28,13 @@ import {
 import {
   loadPlace,
   loadSetup,
+  loadSky,
   loadSound,
   savePlace,
   saveSetup,
+  saveSky,
   saveSound,
+  type Sky,
 } from "@/features/driving/setup";
 import type { CarSetup, DriveSummary, PlaceId } from "@/features/driving/sim";
 
@@ -58,6 +61,7 @@ function DrivePage() {
   const [hasDriven, setHasDriven] = useState(false);
   const [tuning, setTuning] = useState(false);
   const [sound, setSound] = useState(loadSound);
+  const [sky, setSky] = useState(loadSky);
   const [summary, setSummary] = useState<DriveSummary>();
 
   const pause = useCallback(() => setPaused(true), []);
@@ -72,6 +76,7 @@ function DrivePage() {
     config,
     paused,
     sound,
+    sky,
     onPause: pause,
     onToggleTuning: toggleTuning,
     onToggleSound: toggleSound,
@@ -85,6 +90,11 @@ function DrivePage() {
   const changePlace = (next: PlaceId) => {
     setPlace(next);
     savePlace(next);
+  };
+
+  const changeSky = (next: Sky) => {
+    setSky(next);
+    saveSky(next);
   };
 
   const actions: Action[] = [
@@ -166,6 +176,8 @@ function DrivePage() {
         first={!hasDriven}
         place={place}
         onPlaceChange={changePlace}
+        sky={sky}
+        onSkyChange={changeSky}
         onResume={() => {
           setPaused(false);
           setHasDriven(true);

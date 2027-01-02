@@ -12,6 +12,8 @@ export type Surface = {
   readonly grip: number;
   /** Rolling resistance coefficient */
   readonly rollingDrag: number;
+  /** Share of its dry grip that is left: less when it is wet */
+  readonly share: number;
 };
 
 export type SurfaceLookup = (x: number, z: number) => Surface;

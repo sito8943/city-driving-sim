@@ -1,4 +1,4 @@
-import { STOCK_SIM, TurnSignal } from "@/features/driving/sim";
+import { Beam, STOCK_SIM, TurnSignal } from "@/features/driving/sim";
 
 import type { Telemetry } from "./types";
 
@@ -21,6 +21,8 @@ export const IDLE_TELEMETRY: Telemetry = {
   stability: false,
   signal: TurnSignal.Off,
   arrows: { left: false, right: false },
+  beam: Beam.Off,
+  hour: STOCK_SIM.weather.dayHour,
   notice: undefined,
   tooFast: false,
   police: undefined,
