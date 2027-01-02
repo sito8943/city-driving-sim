@@ -126,7 +126,7 @@ export class Traffic {
     this.world = world;
     this.city = city;
     this.playerBody = playerBody;
-    const { ways, crossings } = createFootpaths(city.approaches);
+    const { ways, crossings } = createFootpaths(city);
     const { strips, waysOut, waysIn } = createStrips(
       city.highway,
       city.approaches,

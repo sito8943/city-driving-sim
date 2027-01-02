@@ -63,4 +63,6 @@ export type GameOptions = GameHandlers & {
   canvas: HTMLCanvasElement;
   setup: CarSetup;
   place: PlaceId;
+  /** File of the city, in `public/cities` */
+  city: string;
 };

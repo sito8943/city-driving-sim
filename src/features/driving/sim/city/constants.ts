@@ -1,49 +1,3 @@
-import type { Street } from "./types";
-
-const street = (at: number, name: string): Street => ({
-  name,
-  at,
-  half: 4,
-  lanes: 1,
-  // Spanish rule: 30 with one lane each way, 50 with two
-  limitKmh: 30,
-});
-
-/** Half the width of an avenue, kerb to kerb (m) */
-export const AVENUE_HALF = 7.25;
-
-const avenue = (at: number, name: string): Street => ({
-  name,
-  at,
-  half: AVENUE_HALF,
-  lanes: 2,
-  limitKmh: 50,
-});
-
-/** Streets along Z, by x. Uneven blocks look less like a chessboard */
-export const COLUMNS: readonly Street[] = [
-  street(-172, "Calle del Olmo"),
-  street(-92, "Calle de la Luna"),
-  avenue(0, "Avenida del Puerto"),
-  street(78, "Calle del Molino"),
-  street(164, "Calle de los Pinos"),
-];
-
-/** Streets along X, by z */
-export const ROWS: readonly Street[] = [
-  street(-165, "Calle del Río"),
-  street(-88, "Calle Mayor"),
-  avenue(0, "Avenida de la Estación"),
-  street(92, "Calle del Sol"),
-  street(170, "Calle Nueva"),
-];
-
-/** Blocks without buildings: [column, row] */
-export const PARKS: ReadonlyArray<readonly [number, number]> = [
-  [1, 2],
-  [3, 0],
-];
-
 export const SIDEWALK_WIDTH = 3.5;
 export const KERB_HEIGHT = 0.12;
 export const CORNER_RADIUS = 5;
@@ -53,6 +7,12 @@ export const CROSSING = { length: 3.6, gap: 1.1, line: 0.4 };
 
 export const LAMP_SPACING = 34;
 export const LAMP_HEIGHT = 7;
+
+/** Of the grass in a park (m) */
+export const LAWN_RADIUS = 2;
+
+/** Posts stand this far behind the kerb (m) */
+export const POST_INSET = 0.6;
 
 export const GROUND_FLOOR = 4;
 export const FLOOR = 3.1;

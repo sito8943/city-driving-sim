@@ -11,6 +11,9 @@
 - Drops on the windscreen, wipers, and the sound of rain and of water under the tires
 - Clock and lights on the dashboard
 - `game-config.json`: section `weather`, and lights and sight in `graphics`. `car-flags.json`: switches `weather`, `dayNight` and `autoLights`
+- The city is made of blocks in a file, streets included: `public/cities/center.json`. Write another one and open it with `?city=name`, without a build. There is a guide for people and for an AI, a schema, and a second city, `garden`
+- Cities do not have to be a grid: T junctions, bends, dead ends, long blocks and parks over a street, with their signs, traffic and people
+- A city that cannot be built says what is wrong and where
 
 ### Changed
 

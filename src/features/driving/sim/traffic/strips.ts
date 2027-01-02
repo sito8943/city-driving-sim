@@ -68,21 +68,16 @@ const usable = (
   return { from: wide[0] ?? 1, to: wide.at(-1) ?? 0 };
 };
 
-/** Approach of the junction where an avenue meets the edge of the city */
+/** First junction for those who come into the city through a gate */
 const approachAt = (gate: Gate, approaches: readonly Approach[]): Approach => {
-  const { x, z } = gate.in.stations[0];
-  const found = approaches
-    .filter(
-      ({ heading }) =>
-        heading.x === -gate.heading.x && heading.z === -gate.heading.z,
-    )
-    .toSorted(
-      (a, b) =>
-        Math.hypot(a.stop.x - x, a.stop.z - z) -
-        Math.hypot(b.stop.x - x, b.stop.z - z),
-    );
-  if (found.length === 0) throw new Error("No street leads to the highway");
-  return found[0];
+  const found = approaches.find(
+    ({ heading, fromHighway }) =>
+      fromHighway &&
+      heading.x === -gate.heading.x &&
+      heading.z === -gate.heading.z,
+  );
+  if (!found) throw new Error("No street leads to the highway");
+  return found;
 };
 
 /**

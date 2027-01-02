@@ -1,0 +1,90 @@
+{
+  "$schema": "./city.schema.json",
+  "name": "Garden town",
+  "seeds": {
+    "houses": 7,
+    "trees": 12
+  },
+  "spawn": {
+    "line": 8,
+    "character": 4,
+    "heading": "up",
+    "meters": 20
+  },
+  "legend": {
+    "=": "street",
+    "#": "avenue",
+    "H": "houses",
+    "P": "park"
+  },
+  "columns": [
+    {
+      "size": 50
+    },
+    {
+      "kind": "street",
+      "name": "Calle del Huerto"
+    },
+    {
+      "size": 60
+    },
+    {
+      "kind": "avenue",
+      "name": "Paseo de los Tilos"
+    },
+    {
+      "size": 70
+    },
+    {
+      "kind": "street",
+      "name": "Calle de la Fuente"
+    },
+    {
+      "size": 55
+    },
+    {
+      "kind": "street",
+      "name": "Calle del Pozo"
+    }
+  ],
+  "rows": [
+    {
+      "kind": "street",
+      "name": "Calle del Norte"
+    },
+    {
+      "size": 60
+    },
+    {
+      "kind": "street",
+      "name": "Calle del Jardín"
+    },
+    {
+      "size": 64
+    },
+    {
+      "kind": "avenue",
+      "name": "Avenida de la Vega"
+    },
+    {
+      "size": 70
+    },
+    {
+      "kind": "street",
+      "name": "Calle del Molinillo"
+    },
+    {
+      "size": 58
+    }
+  ],
+  "map": [
+    "HHH#====",
+    "HHH#H=H=",
+    "H==#====",
+    "H=H#PPP=",
+    "########",
+    "H=H#H=H=",
+    "H==#H===",
+    "HHH#H=HH"
+  ]
+}

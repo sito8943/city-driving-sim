@@ -1,9 +1,20 @@
-import { Control, type Approach } from "@/features/driving/sim/city";
+import {
+  Control,
+  type Approach,
+  type Crossroads,
+} from "@/features/driving/sim/city";
 
 import type { Crossing } from "./footpaths";
 import { Path, type Spot } from "./Path";
 import type { WayIn, WayOut } from "./strips";
-import { Turn, type Junction, type Lane, type Strip, type Way } from "./types";
+import {
+  Turn,
+  type Junction,
+  type Lane,
+  type Road,
+  type Strip,
+  type Way,
+} from "./types";
 
 /** Paths closer than this touch: two cars and some air (m) */
 const TOO_CLOSE = 2.3;
@@ -18,10 +29,10 @@ type Exit = {
   road: Lane | Strip;
   share: number;
   heading: Spot;
-  from: { column: number; row: number };
+  from: Crossroads | undefined;
 };
 
-const keyOf = (column: number, row: number) => `${column},${row}`;
+const keyOf = ({ column, row }: Crossroads) => `${column},${row}`;
 
 const offset = (
   { stop, heading }: Approach,
@@ -86,6 +97,23 @@ const touch = (one: Path, other: Path): boolean =>
     other.samples.some((b) => Math.hypot(a.x - b.x, a.z - b.z) < TOO_CLOSE),
   );
 
+/** Takes out the lanes that only lead to a dead end, and the ways to them */
+const withoutTraps = (all: readonly Lane[]): Lane[] => {
+  let lanes = [...all];
+  for (;;) {
+    const traps = new Set<Road>(lanes.filter(({ ways }) => ways.length === 0));
+    if (traps.size === 0) return lanes;
+    const isOpen = ({ from, to }: Way) => !traps.has(from) && !traps.has(to);
+    lanes = lanes.filter((lane) => !traps.has(lane));
+    for (const lane of lanes) {
+      lane.ways = lane.ways.filter(isOpen);
+      const { junction } = lane;
+      junction.ways = junction.ways.filter(isOpen);
+      junction.lanes = junction.lanes.filter((other) => !traps.has(other));
+    }
+  }
+};
+
 /**
  * Turns the ways into every junction into a network to drive on
  * @param approaches - from the city layout
@@ -103,17 +131,19 @@ export const createRoads = (
   const junctions = new Map<string, Junction>();
   const lanes = approaches.flatMap((approach): Draft[] => {
     const { junction, heading, street } = approach;
-    const key = keyOf(junction.column, junction.row);
+    const key = keyOf(junction);
     const node = junctions.get(key) ?? { lanes: [], ways: [] };
     junctions.set(key, node);
     // It starts where cars of the other direction stop, one junction before
     const before = approaches.find(
       (other) =>
-        other.junction.column === junction.column - heading.x &&
-        other.junction.row === junction.row - heading.z &&
+        other.junction.column === approach.before?.column &&
+        other.junction.row === approach.before.row &&
         other.heading.x === -heading.x &&
         other.heading.z === -heading.z,
     );
+    // Nobody comes from a dead end
+    if (!before && !approach.fromHighway) return [];
     const end = crossings.get(approach);
     if (!end) throw new Error("A street has no crossing");
     return sharesOf(approach).map((share) => {
@@ -145,14 +175,8 @@ export const createRoads = (
 
   const exits: Exit[] = [
     ...lanes.map((lane): Exit => {
-      const { heading, junction } = lane.approach;
-      const { column, row } = junction;
-      return {
-        road: lane,
-        share: lane.share,
-        heading,
-        from: { column: column - heading.x, row: row - heading.z },
-      };
+      const { heading, before } = lane.approach;
+      return { road: lane, share: lane.share, heading, from: before };
     }),
     ...waysOut.map(({ strip, approach, share }): Exit => {
       const { heading, junction } = approach;
@@ -168,7 +192,7 @@ export const createRoads = (
   for (const from of lanes) {
     const { column, row } = from.approach.junction;
     for (const exit of exits) {
-      if (exit.from.column !== column || exit.from.row !== row) continue;
+      if (exit.from?.column !== column || exit.from.row !== row) continue;
       const { road: to } = exit;
       const turn = turnBetween(from.approach.heading, exit.heading);
       if (!turn || !mayTurn(turn, from, exit)) continue;
@@ -201,5 +225,5 @@ export const createRoads = (
       for (const other of ways)
         if (other.from !== way.from && touch(way.path, other.path))
           way.conflicts.add(other);
-  return lanes;
+  return withoutTraps(lanes);
 };

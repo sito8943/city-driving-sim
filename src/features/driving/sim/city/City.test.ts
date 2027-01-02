@@ -22,7 +22,6 @@ import {
 
 import { Control, LightColor } from ".";
 import { City } from "./City";
-import { COLUMNS, ROWS } from "./constants";
 import { STOCK_LIGHTS } from "./options";
 import { cycleOf } from "./signals";
 
@@ -30,6 +29,10 @@ const CYCLE = cycleOf(STOCK_LIGHTS);
 import { lightAt } from "./signals";
 
 const city = new City();
+const streetsOf = (bands: typeof city.map.columns) =>
+  bands.flatMap(({ street }) => street ?? []);
+const COLUMNS = streetsOf(city.map.columns);
+const ROWS = streetsOf(city.map.rows);
 const createCitySim = (setup: Partial<CarSetup> = {}) =>
   new DrivingSim(RAPIER, { ...STOCK_SETUP, ...setup }, new City());
 

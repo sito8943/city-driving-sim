@@ -153,6 +153,24 @@ Both avenues leave the city. Drive out on any of them, follow the blue signs, an
 
 Two lanes each way and a hard shoulder, with a wall in the middle. Other drivers keep right, pass on the left, and make room for those who get in. Cars far from you are moved to where you are, always out of sight.
 
+## Build a city
+
+The city is a map of blocks in a JSON file, and streets are blocks too. Each character is one block:
+
+```
+==#==
+=H#H=
+#####
+=P#HH
+==#HH
+```
+
+Draw where the streets go, and the rest comes by itself: bends, T junctions, dead ends, traffic lights, stop signs, crossings, sidewalks, lamps, names, traffic and people.
+
+- Files are in `public/cities`. `?city=garden` in the address drives in `garden.json`, and without it in `center.json`. No build: save the file and load the page again.
+- [public/cities/README.md](public/cities/README.md) explains every entry and rule, for people and for an AI, and `city.schema.json` helps in the editor.
+- A city that cannot be built is never replaced by another: the page says what is wrong, and in which line and character.
+
 ## Roadmap
 
 1. Car and test track (done)
@@ -168,4 +186,4 @@ Two lanes each way and a hard shoulder, with a wall in the middle. Other drivers
 11. Two wheels: motorbikes, bicycles and bike lanes, with the distance to keep when passing them
 12. Steering wheel and pedals
 
-Backlog, not planned yet: missions (driving test, taxi, deliveries).
+Backlog, not planned yet: missions (driving test, taxi, deliveries), and building cities inside the game (the blocks are ready, the editor is not).

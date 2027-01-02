@@ -3,27 +3,23 @@ import {
   Group,
   Mesh,
   MeshStandardMaterial,
+  Path,
   PlaneGeometry,
   Shape,
   ShapeGeometry,
+  Vector2,
   type BufferGeometry,
   type Material,
 } from "three";
 
 import {
-  CITY,
-  COLUMNS,
+  clearOf,
   CORNER_RADIUS,
   CROSSING,
   KERB_HEIGHT,
-  ROWS,
-  roundedOutline,
-  shrink,
-  SIDEWALK_WIDTH,
-  type Area,
-  type Axis,
   type City,
-  type Street,
+  type Outline,
+  type Stretch,
 } from "@/features/driving/sim";
 
 import { speckledTexture } from "../scene/textures";
@@ -39,25 +35,29 @@ const receive = (geometry: BufferGeometry, material: Material): Mesh => {
   return mesh;
 };
 
-/** Flat shape of an area. Lies on XY with y = -z until it is turned */
-const outline = (area: Area, radius: number): Shape => {
-  const shape = new Shape();
-  for (const [index, [x, z]] of roundedOutline(area, radius)
-    .toReversed()
-    .entries())
-    if (index === 0) shape.moveTo(x, -z);
-    else shape.lineTo(x, -z);
+const flat = (points: Outline): Vector2[] =>
+  points.toReversed().map(([x, z]) => new Vector2(x, -z));
+
+/** Flat shape of an outline. Lies on XY with y = -z until it is turned */
+const shapeOf = (outline: Outline, holes: readonly Outline[] = []): Shape => {
+  const shape = new Shape(flat(outline));
+  shape.holes.push(...holes.map((hole) => new Path(flat(hole))));
   return shape;
+};
+
+/** Free of paint after a junction, and at the end of a street (m) */
+const PAINT_GAP = {
+  junction: CORNER_RADIUS + CROSSING.length + CROSSING.gap,
+  end: 0,
 };
 
 /** Lanes between two junctions */
 const paintStretch = (
   paint: FaceBuilder,
-  street: Street,
-  axis: Axis,
-  from: number,
-  to: number,
+  { street, axis, ...ends }: Stretch,
 ): void => {
+  const from = clearOf(ends.from, axis, 1, PAINT_GAP);
+  const to = clearOf(ends.to, axis, -1, PAINT_GAP);
   const mark = (across: number, along: number, length: number) => {
     const [x, z] =
       axis === "z" ? [street.at + across, along] : [along, street.at + across];
@@ -77,28 +77,9 @@ const paintStretch = (
   for (const side of [1, -1]) dashes((side * street.half) / 2);
 };
 
-const createPaint = ({ approaches }: City): Mesh => {
+const createPaint = ({ approaches, map }: City): Mesh => {
   const paint = new FaceBuilder();
-  const lines = (
-    streets: readonly Street[],
-    crossing: readonly Street[],
-    axis: Axis,
-  ) => {
-    for (const street of streets)
-      crossing.slice(0, -1).forEach((first, index) => {
-        const next = crossing[index + 1];
-        const clear = CORNER_RADIUS + CROSSING.length + CROSSING.gap;
-        paintStretch(
-          paint,
-          street,
-          axis,
-          first.at + first.half + clear,
-          next.at - next.half - clear,
-        );
-      });
-  };
-  lines(COLUMNS, ROWS, "z");
-  lines(ROWS, COLUMNS, "x");
+  for (const stretch of map.stretches) paintStretch(paint, stretch);
 
   for (const { axis, heading, street, stop, control } of approaches) {
     const alongZ = axis === "z";
@@ -140,21 +121,12 @@ export const createGround = (city: City): Group => {
   // One picture every 9 m
   grassMap.repeat.set(size / 9.2, size / 9.2);
   const asphalt = new FaceBuilder();
-  const { minX, maxX, minZ, maxZ } = CITY;
-  asphalt.floor(
-    (minX + maxX) / 2,
-    (minZ + maxZ) / 2,
-    maxX - minX,
-    maxZ - minZ,
-    0,
-    6,
-  );
-  for (const area of city.gateAreas)
+  for (const { minX, maxX, minZ, maxZ } of [city.map.area, ...city.gateAreas])
     asphalt.floor(
-      (area.minX + area.maxX) / 2,
-      (area.minZ + area.maxZ) / 2,
-      area.maxX - area.minX,
-      area.maxZ - area.minZ,
+      (minX + maxX) / 2,
+      (minZ + maxZ) / 2,
+      maxX - minX,
+      maxZ - minZ,
       0,
       6,
     );
@@ -188,31 +160,26 @@ export const createGround = (city: City): Group => {
     });
     group.add(new Mesh(geometry.rotateX(-Math.PI / 2), [paving, stone]));
   };
-  const lawnOf = (block: Area) => outline(shrink(block, SIDEWALK_WIDTH), 2);
-  for (const block of city.blocks) {
-    const shape = outline(block, CORNER_RADIUS);
-    // Grass on top of paving would flicker from far away
-    if (block.park) shape.holes.push(lawnOf(block));
-    slab(shape);
-  }
-  for (const corners of city.outerSidewalks) {
-    const shape = new Shape();
-    for (const [index, [x, z]] of corners.entries())
-      if (index === 0) shape.moveTo(x, -z);
-      else shape.lineTo(x, -z);
-    slab(shape);
-  }
+  // Grass on top of paving would flicker from far away
+  for (const { outline, lawns } of city.islands)
+    slab(
+      shapeOf(
+        outline,
+        lawns.map((lawn) => lawn.outline),
+      ),
+    );
+  for (const outline of city.outerSidewalks) slab(shapeOf(outline));
 
   const parkMap = speckledTexture([88, 122, 60], 20);
   parkMap.repeat.set(1 / 9, 1 / 9);
-  const lawn = new MeshStandardMaterial({ map: parkMap, roughness: 1 });
-  for (const block of city.blocks.filter(({ park }) => park))
+  const grass = new MeshStandardMaterial({ map: parkMap, roughness: 1 });
+  for (const { outline, holes } of city.islands.flatMap(({ lawns }) => lawns))
     group.add(
       new Mesh(
-        new ShapeGeometry(lawnOf(block))
+        new ShapeGeometry(shapeOf(outline, holes))
           .rotateX(-Math.PI / 2)
           .translate(0, KERB_HEIGHT, 0),
-        lawn,
+        grass,
       ),
     );
   for (const part of group.children) part.receiveShadow = true;

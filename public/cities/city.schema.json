@@ -1,0 +1,126 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "City of City Driving Sim",
+  "description": "Form of a city. README.md in this folder explains the rules that a schema cannot check",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "seeds", "spawn", "legend", "columns", "rows", "map"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seeds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["houses", "trees"],
+      "properties": {
+        "houses": {
+          "type": "integer"
+        },
+        "trees": {
+          "type": "integer"
+        }
+      }
+    },
+    "spawn": {
+      "type": "object",
+      "description": "Street where the drive begins. Line and character count from 1",
+      "additionalProperties": false,
+      "required": ["line", "character", "heading", "meters"],
+      "properties": {
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "character": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "heading": {
+          "enum": ["right", "left", "down", "up"]
+        },
+        "meters": {
+          "type": "number",
+          "description": "From the beginning of the block"
+        }
+      }
+    },
+    "legend": {
+      "type": "object",
+      "description": "Kind of block behind each symbol",
+      "propertyNames": {
+        "minLength": 1,
+        "maxLength": 1
+      },
+      "additionalProperties": {
+        "enum": ["street", "avenue", "houses", "park"]
+      }
+    },
+    "columns": {
+      "type": "array",
+      "description": "One for every character of a line, from left to right",
+      "items": {
+        "$ref": "#/definitions/band"
+      }
+    },
+    "rows": {
+      "type": "array",
+      "description": "One for every line, from top to bottom",
+      "items": {
+        "$ref": "#/definitions/band"
+      }
+    },
+    "map": {
+      "type": "array",
+      "description": "The city from above",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "definitions": {
+    "band": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "Room for blocks between two streets",
+          "additionalProperties": false,
+          "required": ["size"],
+          "properties": {
+            "size": {
+              "type": "number",
+              "minimum": 45,
+              "maximum": 300,
+              "description": "From street to street (m)"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "A street",
+          "additionalProperties": false,
+          "required": ["kind", "name"],
+          "properties": {
+            "kind": {
+              "enum": ["street", "avenue"]
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "limitKmh": {
+              "type": "number",
+              "minimum": 10,
+              "maximum": 120,
+              "description": "Instead of 30 in a street or 50 in an avenue"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

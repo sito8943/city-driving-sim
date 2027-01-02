@@ -1,9 +1,9 @@
 import {
-  COLUMNS,
   CORNER_RADIUS,
   CROSSING,
-  ROWS,
   type Approach,
+  type City,
+  type Crossroads,
 } from "@/features/driving/sim/city";
 
 import { WALKER } from "./constants";
@@ -38,13 +38,18 @@ const TO_CROSSING = CORNER_RADIUS + CROSSING.length / 2;
 /** Keeps the round kerb on one side and the house on the other */
 const CORNER_INSET = 2.3;
 
+/** Kerb at one side of the street that leaves a junction along an axis */
+const keyOf = (at: Crossroads, axis: Axis, to: Sign, side: Sign) =>
+  [at.column, at.row, axis, to, side].join();
+
 /**
  * Joins sidewalks and crossings into a network to walk on
- * @param approaches - from the city layout
+ * @param city - its streets and its crossings
  */
-export const createFootpaths = (
-  approaches: readonly Approach[],
-): { ways: Footway[]; crossings: Map<Approach, Crossing> } => {
+export const createFootpaths = ({
+  approaches,
+  map,
+}: City): { ways: Footway[]; crossings: Map<Approach, Crossing> } => {
   const nodes = new Map<string, FootNode>();
   const ways: Footway[] = [];
   const crossings = new Map<Approach, Crossing>();
@@ -65,67 +70,98 @@ export const createFootpaths = (
     to.ways.push(way);
     ways.push(way);
   };
-  /** Kerb at one side of the street that leaves a junction along an axis */
-  const nodeAt = (i: number, j: number, axis: Axis, to: Sign, side: Sign) =>
-    nodes.get([i, j, axis, to, side].join());
-
-  for (const approach of approaches) {
-    const { axis, heading, junction } = approach;
-    const { column: i, row: j } = junction;
-    const [column, row] = [COLUMNS[i], ROWS[j]];
+  for (const { approach, junction } of approaches.map((one) => ({
+    approach: one,
+    junction: map.junctions.find(
+      ({ column, row }) =>
+        column === one.junction.column && row === one.junction.row,
+    ),
+  }))) {
+    if (!junction) throw new Error("A street leads to no junction");
+    const { axis, heading } = approach;
+    const { columnStreet: column, rowStreet: row } = junction;
     // The street leaves the junction towards where the cars come from
     const to: Sign = heading.x + heading.z > 0 ? -1 : 1;
-    for (const side of SIGNS)
-      nodes.set([i, j, axis, to, side].join(), {
-        x:
-          column.at +
-          (axis === "z"
-            ? side * (column.half + WALKER.inset)
-            : to * (column.half + TO_CROSSING)),
-        z:
-          row.at +
-          (axis === "z"
-            ? to * (row.half + TO_CROSSING)
-            : side * (row.half + WALKER.inset)),
-        ways: [],
-      });
+    const [one, other] = SIGNS.map((side): FootNode => ({
+      x:
+        column.at +
+        (axis === "z"
+          ? side * (column.half + WALKER.inset)
+          : to * (column.half + TO_CROSSING)),
+      z:
+        row.at +
+        (axis === "z"
+          ? to * (row.half + TO_CROSSING)
+          : side * (row.half + WALKER.inset)),
+      ways: [],
+    }));
+    nodes.set(keyOf(junction, axis, to, 1), one);
+    nodes.set(keyOf(junction, axis, to, -1), other);
     const crossing: Crossing = { approach, walkers: new Set() };
     crossings.set(approach, crossing);
-    join(nodeAt(i, j, axis, to, 1), nodeAt(i, j, axis, to, -1), [], crossing);
+    join(one, other, [], crossing);
   }
 
-  COLUMNS.forEach((column, i) =>
-    ROWS.forEach((row, j) => {
-      for (const side of SIGNS) {
-        // Along the street, to the next junction
-        join(nodeAt(i, j, "z", 1, side), nodeAt(i, j + 1, "z", -1, side));
-        join(nodeAt(i, j, "x", 1, side), nodeAt(i + 1, j, "x", -1, side));
-        // Edge of the city: straight past the junction
-        if (!nodeAt(i, j, "x", side, 1))
-          join(nodeAt(i, j, "z", 1, side), nodeAt(i, j, "z", -1, side));
-        if (!nodeAt(i, j, "z", side, 1))
-          join(nodeAt(i, j, "x", 1, side), nodeAt(i, j, "x", -1, side));
+  for (const junction of map.junctions) {
+    const { columnStreet: column, rowStreet: row } = junction;
+    const nodeAt = (
+      axis: Axis,
+      to: Sign,
+      side: Sign,
+      at: Crossroads = junction,
+    ) => nodes.get(keyOf(at, axis, to, side));
+    const onwards = {
+      z: map.follow(junction, { x: 0, z: 1 }),
+      x: map.follow(junction, { x: 1, z: 0 }),
+    };
+    for (const side of SIGNS) {
+      // Along the street, to the next junction
+      for (const axis of ["z", "x"] as const) {
+        const next = onwards[axis];
+        if (next.kind === "junction")
+          join(nodeAt(axis, 1, side), nodeAt(axis, -1, side, next.junction));
       }
-      for (const x of SIGNS)
-        for (const z of SIGNS) {
-          const [alongZ, alongX] = [
-            nodeAt(i, j, "z", z, x),
-            nodeAt(i, j, "x", x, z),
-          ];
-          const around = (out: number) => ({
-            x: column.at + x * (column.half + out),
-            z: row.at + z * (row.half + out),
-          });
-          if (alongZ && alongX) join(alongZ, alongX, [around(CORNER_INSET)]);
-          // Outer corner of the whole city
-          else if (!alongZ && !alongX)
-            join(
-              nodeAt(i, j, "z", z > 0 ? -1 : 1, x),
-              nodeAt(i, j, "x", x > 0 ? -1 : 1, z),
-              [around(WALKER.inset)],
-            );
-        }
-    }),
-  );
+      // No street on that side: straight past the junction
+      if (!nodeAt("x", side, 1))
+        join(nodeAt("z", 1, side), nodeAt("z", -1, side));
+      if (!nodeAt("z", side, 1))
+        join(nodeAt("x", 1, side), nodeAt("x", -1, side));
+    }
+    for (const x of SIGNS)
+      for (const z of SIGNS) {
+        const [alongZ, alongX] = [nodeAt("z", z, x), nodeAt("x", x, z)];
+        const around = (out: number) => ({
+          x: column.at + x * (column.half + out),
+          z: row.at + z * (row.half + out),
+        });
+        if (alongZ && alongX) join(alongZ, alongX, [around(CORNER_INSET)]);
+        // Outside of a bend
+        else if (!alongZ && !alongX)
+          join(nodeAt("z", z > 0 ? -1 : 1, x), nodeAt("x", x > 0 ? -1 : 1, z), [
+            around(WALKER.inset),
+          ]);
+      }
+    // Around the end of a street that leads nowhere
+    for (const to of SIGNS)
+      for (const axis of ["z", "x"] as const) {
+        const end = map.follow(
+          junction,
+          axis === "z" ? { x: 0, z: to } : { x: to, z: 0 },
+        );
+        if (end.kind !== "end") continue;
+        const street = axis === "z" ? column : row;
+        const along = end.at + to * WALKER.inset;
+        join(
+          nodeAt(axis, to, 1),
+          nodeAt(axis, to, -1),
+          SIGNS.map((side) => {
+            const across = street.at + side * (street.half + WALKER.inset);
+            return axis === "z"
+              ? { x: across, z: along }
+              : { x: along, z: across };
+          }),
+        );
+      }
+  }
   return { ways, crossings };
 };

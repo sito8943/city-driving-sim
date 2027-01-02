@@ -1,0 +1,13 @@
+@reference "@/styles/global.css";
+
+.start-failure {
+  @apply absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-auto p-6 text-center;
+}
+
+.start-failure h1 {
+  @apply text-2xl;
+}
+
+.start-failure ul {
+  @apply flex max-h-1/2 max-w-3xl list-disc flex-col gap-2 overflow-auto pl-6 text-left;
+}

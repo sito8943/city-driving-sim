@@ -2,6 +2,7 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import { Vector3 } from "three";
 
 import { GameAudio } from "@/features/driving/audio";
+import { loadCity } from "@/features/driving/cities";
 import type { GameConfig } from "@/features/driving/config";
 import { STOCK_FLAGS, type CarFlags } from "@/features/driving/flags";
 import {
@@ -14,8 +15,10 @@ import type { Sky } from "@/features/driving/setup";
 import {
   createPlace,
   DrivingSim,
+  PlaceId,
   TurnSignal,
   type CarSetup,
+  type CityPlan,
   type DriverInput,
   type DriveSummary,
 } from "@/features/driving/sim";
@@ -52,25 +55,25 @@ export class DrivingGame {
   private soundOn = false;
 
   /**
-   * Loads the physics engine and starts the game
+   * Loads the physics engine and the city, and starts the game
    * @param options - canvas, setup and page handlers
    * @returns the running game
    */
   static async start(options: GameOptions): Promise<DrivingGame> {
-    await RAPIER.init();
-    return new DrivingGame(options);
+    const [plan] = await Promise.all([
+      options.place === PlaceId.City ? loadCity(options.city) : undefined,
+      RAPIER.init(),
+    ]);
+    return new DrivingGame(options, plan);
   }
 
-  private constructor({
-    canvas,
-    setup,
-    place,
-    config,
-    ...handlers
-  }: GameOptions) {
+  private constructor(
+    { canvas, setup, place, config, ...handlers }: GameOptions,
+    plan: CityPlan | undefined,
+  ) {
     this.handlers = handlers;
     this.config = config;
-    this.sim = new DrivingSim(RAPIER, setup, createPlace(place), config);
+    this.sim = new DrivingSim(RAPIER, setup, createPlace(place, plan), config);
     this.renderer = new SceneRenderer(canvas, this.sim);
     this.input = new InputManager(this.onCommand, (key, down) =>
       this.recorder?.add("key", { key, down }),

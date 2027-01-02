@@ -3,6 +3,8 @@
     "loading": "Cargando el simulador…",
     "failed": "El simulador no pudo arrancar",
     "failedHint": "Necesita WebGL 2. Comprueba que la aceleración por hardware está activa en el navegador y vuelve a intentarlo.",
+    "badCity": "Esta ciudad no se puede construir",
+    "badCityHint": "Corrige su fichero en public/cities, o abre la página sin ?city= para conducir en la de siempre.",
     "retry": "Reintentar"
   },
   "notFound": {
