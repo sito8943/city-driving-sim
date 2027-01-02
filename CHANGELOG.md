@@ -6,6 +6,7 @@
 
 - Road rules and police. Patrol cars that see you break a rule chase you with lights and siren. Stop and it is written down, or get out of their sight and pay nothing
 - They also stop reckless drivers, who drive better for a while
+- You meet the police now and then wherever you drive: after a while without them, a patrol car comes from a street nearby
 - End of the drive, in the pause menu: time, distance, top speed, and the fines and licence points you were caught for
 - Each speed has a name, from very slow to elite hypercar, on the dashboard and at the end of the drive
 - `game-config.json`: sections `rules` and `police`. `car-flags.json`: switch `police`

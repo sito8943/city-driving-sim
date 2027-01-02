@@ -50,6 +50,7 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 - `RuleWatch` only says what the player does wrong. `Police` decides if it matters: seen by an officer, then caught. Only `record` is paid for; never charge for what nobody saw.
 - Prices in `sim/rules/law.ts` follow the law, so they are constants and not options.
 - Police cars are traffic cars with `police`. `duty` is who they are after (lights and siren follow it), `pulled` is a car they told to stop.
+- `Beat` moves the job of police to a car near the player. Never for a car that can be seen, and never by moving cars.
 - `sim/traffic/pursuit.ts` finds the way. U-turns use pieces of a lane (`Lane.whole` is the real one): compare lanes by `whole` when it is there.
 
 ## Highway

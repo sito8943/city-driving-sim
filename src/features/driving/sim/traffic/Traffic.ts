@@ -197,6 +197,15 @@ export class Traffic {
     });
   }
 
+  /** One car hands over the work of the police to another */
+  relieve(old: TrafficCar, next: TrafficCar): void {
+    this.release(old);
+    for (const car of [old, next]) {
+      car.police = car === next;
+      car.driver.officer = car.police;
+    }
+  }
+
   /** Police cars that can do their work */
   get officers(): TrafficCar[] {
     if (!this.enabled) return [];

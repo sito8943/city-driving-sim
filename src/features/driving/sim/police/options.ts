@@ -2,7 +2,9 @@ import { number, stockOf, type OptionValues } from "@/shared/lib/options";
 
 export const POLICE_OPTIONS = {
   /** How many of the other cars are police cars */
-  cars: number(5, 0, 30),
+  cars: number(8, 0, 30),
+  /** After this long without one in view, a car nearby turns out to be police (s) */
+  meetTime: number(30, 5, 3600),
   /** How far they see ahead, and behind (m) */
   sight: number(75, 10, 400),
   mirrorSight: number(30, 0, 200),

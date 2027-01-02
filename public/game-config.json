@@ -238,7 +238,8 @@
     "stopSpeed": 3
   },
   "police": {
-    "cars": 5,
+    "cars": 8,
+    "meetTime": 30,
     "sight": 75,
     "mirrorSight": 30,
     "chaseSpeed": 1.7,

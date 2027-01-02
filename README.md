@@ -54,7 +54,7 @@ Wrong names or values are ignored and listed in the browser console.
 
 ### Everything else: `game-config.json`
 
-`public/game-config.json` holds the 215 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
+`public/game-config.json` holds the 216 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
 
 | Section                                     | What it controls                                              | Example                    |
 | ------------------------------------------- | ------------------------------------------------------------- | -------------------------- |
@@ -103,6 +103,8 @@ Breaking a rule costs nothing by itself. It counts only if a police car sees it,
 
 Rules: speed limits, red lights, stop signs, driving on the wrong side or on the sidewalk, and hitting cars or people. Houses block the view, and behind them police only see what is in their mirrors. They stop other reckless drivers too.
 
+Police cars are white with blue squares and blue lights. After 30 s without one in view (`meetTime`), a car near you, out of sight, takes over from the one farthest away.
+
 **Pause > End drive** shows time, distance, top speed, and the fines and licence points you were caught for. The amounts follow the Spanish traffic law (`sim/rules/law.ts`).
 
 ### Names of speeds
@@ -143,6 +145,9 @@ Two lanes each way and a hard shoulder, with a wall in the middle. Other drivers
 6. Highway: a ring around the city and a long straight, with ramps, a bridge and traffic that overtakes (done)
 7. Road rules and police: penalties at the end of the drive, and only if they caught you. They also go after reckless drivers (done)
 8. Weather and night
-9. Steering wheel and pedals
+9. More vehicles in traffic: vans, trucks and semi-trucks. Longer, heavier and slower, with wide turns, and their own limits on the highway
+10. Buses: city buses with routes, bus stops where people get on and off, and bus lanes (a fine for driving in them)
+11. Two wheels: motorbikes, bicycles and bike lanes, with the distance to keep when passing them
+12. Steering wheel and pedals
 
 Backlog, not planned yet: missions (driving test, taxi, deliveries).

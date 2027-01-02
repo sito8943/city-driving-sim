@@ -7,6 +7,7 @@ import {
 } from "@/features/driving/sim/rules";
 import type { Traffic } from "@/features/driving/sim/traffic";
 
+import { Beat } from "./Beat";
 import type { PoliceOptions } from "./options";
 import { Patrols } from "./Patrols";
 import { Sight } from "./Sight";
@@ -42,6 +43,7 @@ export class Police {
   /** Off: rules are still counted, but nobody minds */
   enabled = true;
   readonly patrols: Patrols;
+  private readonly beat: Beat;
   private readonly rules: RuleWatch;
   private readonly traffic: Traffic;
   private readonly sight: Sight;
@@ -61,6 +63,7 @@ export class Police {
     this.sight = new Sight(city.buildings);
     this.rules = new RuleWatch(city, rules);
     this.patrols = new Patrols(traffic, this.sight, options);
+    this.beat = new Beat(traffic, this.sight, options);
   }
 
   get report(): PoliceReport {
@@ -85,6 +88,7 @@ export class Police {
     this.endChase();
     this.patrols.dropAll();
     this.rules.reset();
+    this.beat.reset();
     this.record.length = 0;
     this.outcome = undefined;
   }
@@ -115,6 +119,7 @@ export class Police {
     this.look();
     if (this.chase) this.pursue(this.chase, passed);
     this.patrols.step(passed);
+    if (!this.chase) this.beat.step(passed);
   }
 
   private get isSeen(): boolean {
