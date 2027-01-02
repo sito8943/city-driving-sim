@@ -1,27 +1,27 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 - 2027-01-02
 
 ### Features
 
-- Day and night. The sun moves across the sky, and at night there are street lamps, lit windows, stars and a moon
-- `dayMinutes` in `game-config.json` says how many minutes a day lasts: 24 by default. The next visit goes on at the same hour
-- Clouds that move with the wind and change their shape. They come from a seed: the same number at the same hour is the same sky
-- Horn: key G, or the left stick of a gamepad. Other drivers honk when you scare them or block the road, each level with its own patience
-- Weather: clear, cloudy, rain, fog, or one that changes by itself. Choose it and the time of day in the pause menu
-- Wet roads have less grip, and at high speed tires float on the water. Other drivers slow down, keep more distance and turn their lights on
-- Headlights with low and high beam (L and K, or D-pad up), which go on by themselves. Driving without them when they are needed is an offence
-- Drops on the windscreen, wipers, and the sound of rain and of water under the tires
-- Clock and lights on the dashboard
-- `game-config.json`: section `weather`, and lights and sight in `graphics`. `car-flags.json`: switches `weather`, `dayNight`, `autoLights` and `horn`
-- The city is made of blocks in a file, streets included: `public/cities/center.json`. Write another one and open it with `?city=name`, without a build. There is a guide for people and for an AI, a schema, and a second city, `garden`
-- Cities do not have to be a grid: T junctions, bends, dead ends, long blocks and parks over a street, with their signs, traffic and people
-- A city that cannot be built says what is wrong and where
+- Day and night. The sun moves across the sky, and at night there are street lamps, lit windows, stars and a moon (`aa2d008`)
+- `dayMinutes` in `game-config.json` says how many minutes a day lasts: 24 by default. The next visit goes on at the same hour (`fedb62b`)
+- Clouds that move with the wind and change their shape. They come from a seed: the same number at the same hour is the same sky (`fedb62b`)
+- Horn: key G, or the left stick of a gamepad. Other drivers honk when you scare them or block the road, each level with its own patience (`fedb62b`)
+- Weather: clear, cloudy, rain, fog, or one that changes by itself. Choose it and the time of day in the pause menu (`aa2d008`)
+- Wet roads have less grip, and at high speed tires float on the water. Other drivers slow down, keep more distance and turn their lights on (`aa2d008`)
+- Headlights with low and high beam (L and K, or D-pad up), which go on by themselves. Driving without them when they are needed is an offence (`aa2d008`)
+- Drops on the windscreen, wipers, and the sound of rain and of water under the tires (`aa2d008`)
+- Clock and lights on the dashboard (`aa2d008`)
+- `game-config.json`: section `weather`, and lights and sight in `graphics`. `car-flags.json`: switches `weather`, `dayNight`, `autoLights` and `horn` (`fedb62b`)
+- The city is made of blocks in a file, streets included: `public/cities/center.json`. Write another one and open it with `?city=name`, without a build. There is a guide for people and for an AI, a schema, and a second city, `garden` (`5e7fa22`)
+- Cities do not have to be a grid: T junctions, bends, dead ends, long blocks and parks over a street, with their signs, traffic and people (`5e7fa22`)
+- A city that cannot be built says what is wrong and where (`5e7fa22`)
 
 ### Changed
 
-- `game-config.json`: `sunHeight` and `sunDirection` moved from `graphics` to `weather`
-- The list of keys in the pause menu has two columns
+- `game-config.json`: `sunHeight` and `sunDirection` moved from `graphics` to `weather` (`aa2d008`)
+- The list of keys in the pause menu has two columns (`aa2d008`)
 
 ## 0.4.0 - 2027-01-02
 
