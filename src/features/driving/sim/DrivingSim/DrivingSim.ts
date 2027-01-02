@@ -1,6 +1,7 @@
 import type RAPIER from "@dimforge/rapier3d-compat";
 
 import { City } from "@/features/driving/sim/city";
+import { Beam, Headlights } from "@/features/driving/sim/headlights";
 import { Police, type DriveSummary } from "@/features/driving/sim/police";
 import type { DrivingPlace, Solid } from "@/features/driving/sim/place";
 import {
@@ -17,6 +18,7 @@ import {
 import { createSurfaceLookup } from "@/features/driving/sim/surface";
 import { Traffic } from "@/features/driving/sim/traffic";
 import { TurnSignals } from "@/features/driving/sim/turnSignals";
+import { Weather, type WeatherChoice } from "@/features/driving/sim/weather";
 import {
   Vehicle,
   type CarSetup,
@@ -30,6 +32,10 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
   readonly place: P;
   readonly vehicle: Vehicle;
   readonly signals: TurnSignals;
+  readonly headlights = new Headlights();
+  readonly weather: Weather;
+  /** The player presses it */
+  horn = false;
   readonly carPose = createPose();
   readonly conePoses: TrackedPose[];
   /** Only in the city */
@@ -64,6 +70,7 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
     const { car, surfaces, turnSignals, trafficLights } = this.options;
     if (place instanceof City) place.lights = trafficLights;
     this.signals = new TurnSignals(turnSignals);
+    this.weather = new Weather(this.options.weather);
     this.world = new rapier.World({ x: 0, y: -9.81, z: 0 });
     this.world.timestep = STEP;
     this.buildGround(rapier);
@@ -72,20 +79,19 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
     this.vehicle = new Vehicle(
       rapier,
       this.world,
-      createSurfaceLookup(this.place.surfaceAt, surfaces),
+      createSurfaceLookup(this.place.surfaceAt, surfaces, (kind) =>
+        this.weather.gripOn(kind, this.vehicle.forwardSpeed),
+      ),
       this.place.spawn,
       car,
     );
     this.vehicle.applySetup(setup);
     this.traffic =
       place instanceof City
-        ? new Traffic(
-            rapier,
-            this.world,
-            place,
-            this.vehicle.body,
-            this.options,
-          )
+        ? new Traffic(rapier, this.world, place, this.vehicle.body, {
+            ...this.options,
+            conditions: this.weather.conditions,
+          })
         : undefined;
     this.police =
       place instanceof City && this.traffic
@@ -110,6 +116,17 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
       Object.assign(this.options[name], options[name]);
     this.vehicle.refit();
     this.traffic?.fill();
+  }
+
+  /**
+   * Comes at once, and not little by little
+   * @param weather - nothing happens to the one that is there already
+   * @param hour - of the day, 0 to 24
+   */
+  setSky(weather: WeatherChoice, hour: number): void {
+    if (weather !== this.weather.choice) this.weather.setWeather(weather);
+    this.weather.setHour(hour);
+    this.headlights.follow(this.weather.lampsNeeded);
   }
 
   /** What happened since the drive began */
@@ -174,10 +191,16 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
    */
   step(input: DriverInput): void {
     this.place.advance(STEP);
+    this.weather.step(STEP);
+    this.headlights.follow(this.weather.lampsNeeded);
     this.vehicle.step(STEP, input);
+    if (this.traffic) this.traffic.playerHonks = this.horn;
     this.traffic?.drive(STEP);
     this.world.step();
     this.traffic?.settle();
+    if (this.police)
+      this.police.unlit =
+        this.weather.lampsNeeded && this.headlights.beam === Beam.Off;
     this.police?.step(STEP);
     this.trip.seconds += STEP;
     const speed = Math.abs(this.vehicle.forwardSpeed);

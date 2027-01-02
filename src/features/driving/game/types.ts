@@ -1,6 +1,7 @@
 import type { GameConfig } from "@/features/driving/config";
 import type { KeyAction } from "@/features/driving/input";
 import type {
+  Beam,
   CarSetup,
   LitSides,
   PlaceId,
@@ -31,6 +32,10 @@ export type Telemetry = {
   signal: TurnSignal;
   /** Arrows that are bright now */
   arrows: LitSides;
+  /** Headlights */
+  beam: Beam;
+  /** Hour of the day, 0 to 24 */
+  hour: number;
   /** Limit or advised speed in force, if the dashboard shows signs */
   notice: SpeedNotice | undefined;
   /** Above that speed */
@@ -58,4 +63,6 @@ export type GameOptions = GameHandlers & {
   canvas: HTMLCanvasElement;
   setup: CarSetup;
   place: PlaceId;
+  /** File of the city, in `public/cities` */
+  city: string;
 };

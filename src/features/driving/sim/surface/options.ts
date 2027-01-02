@@ -21,11 +21,13 @@ export const STOCK_SURFACES: SurfaceOptions = stockOf(SURFACE_OPTIONS);
 /**
  * @param kindAt - what the ground is made of
  * @param options - how it behaves. Later changes to this object count
+ * @param shareOf - share of the dry grip that is left now
  * @returns how the ground behaves in every place
  */
 export const createSurfaceLookup = (
   kindAt: (x: number, z: number) => SurfaceKind,
   options: Readonly<SurfaceOptions>,
+  shareOf: (kind: SurfaceKind) => number = () => 1,
 ): SurfaceLookup => {
   const names = Object.values(SurfaceKind);
   const surfaces = Object.fromEntries(
@@ -33,10 +35,13 @@ export const createSurfaceLookup = (
       kind,
       {
         get grip() {
-          return options[`${kind}Grip`];
+          return options[`${kind}Grip`] * shareOf(kind);
         },
         get rollingDrag() {
           return options[`${kind}Drag`];
+        },
+        get share() {
+          return shareOf(kind);
         },
       },
     ]),

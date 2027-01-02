@@ -199,3 +199,23 @@ describe("the law", () => {
     }
   });
 });
+
+it("counts driving without lights, but not a moment to turn them on", () => {
+  const unlit = (kmh: number, seconds: number) => {
+    watch.reset();
+    for (let time = 0; time < seconds; time += STEP)
+      watch.watch(
+        STEP,
+        {
+          position: { x: -5.4, y: 0, z: 30 },
+          velocity: { x: 0, z: kmh / 3.6 },
+          unlit: true,
+        },
+        [],
+      );
+    return [...watch.active].map(({ kind }) => kind);
+  };
+  expect(unlit(30, STOCK_RULES.lightsTime - 1)).toEqual([]);
+  expect(unlit(30, STOCK_RULES.lightsTime + 1)).toEqual(["noLights"]);
+  expect(unlit(0, STOCK_RULES.lightsTime + 1)).toEqual([]);
+});

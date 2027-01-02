@@ -13,8 +13,8 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 
 ## Structure (`src/features/driving/`)
 
-- `sim/`: `tire` (combined slip + relaxation), `powertrain` (engine, clutch, gearbox), `vehicle` (suspension, ABS, TC), `place` (what any place offers), `track` and `city` (the two places), `highway` (ring and long straight around the city), `surface` (grip), `traffic` (lanes, footpaths, other cars and people; city only), `rules` (what breaks the law, and its price), `police` (who saw it, chases), `DrivingSim` (Rapier world, 120 Hz fixed step)
-- `speed/` names of speeds, `input/` keyboard and gamepad, `render/` Three.js, `setup/` saved car setup, `audio/` sound, `flags/` live switches, `config/` live numbers, `game/` frame loop, `components/` + `pages/` UI
+- `sim/`: `tire` (combined slip + relaxation), `powertrain` (engine, clutch, gearbox), `vehicle` (suspension, ABS, TC), `place` (what any place offers), `track` and `city` (the two places; `city` is built from blocks), `highway` (ring and long straight around the city), `surface` (grip), `weather` (clock, rain, fog), `headlights`, `traffic` (lanes, footpaths, other cars and people; city only), `rules` (what breaks the law, and its price), `police` (who saw it, chases), `DrivingSim` (Rapier world, 120 Hz fixed step)
+- `speed/` names of speeds, `input/` keyboard and gamepad, `render/` Three.js, `setup/` saved car setup, `audio/` sound, `flags/` live switches, `config/` live numbers, `cities/` which city to load, `game/` frame loop, `components/` + `pages/` UI
 
 ## Conventions
 
@@ -36,13 +36,23 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 
 - No tunable number in the middle of the code: add it to the `options.ts` of its part as `number(stock, min, max)` with its meaning and unit, and to the file. A test checks that file and stock values are the same.
 - Parts get their options as an object that the simulation changes in place (`DrivingSim.configure`): read them when they are used, never copy them in a constructor.
-- Not options: measures of the 3D models, the city map (`sim/city/constants.ts`) and the track, tire curve (`sim/tire`), colors, and tolerances of an algorithm. Those are named constants.
+- Not options: measures of the 3D models, the cities (`public/cities`), the track, tire curve (`sim/tire`), colors, and tolerances of an algorithm. Those are named constants.
+
+## City
+
+- `sim/city/plan/` is the city as data (`CityPlan`: a map of blocks, streets included). A `City` is built from a plan: nothing about a city is written in the code, and everybody asks the instance (`city.map`, `city.approaches`...).
+- The shape of a street (bend, T, crossing, dead end, gate) comes from the blocks around it, in `sim/city/map/CityMap.ts`. Never write it down, and never count columns to find the next junction: use `approach.before` or `map.follow`.
+- A new kind of block starts in `plan/kinds.ts`, with its symbol, and goes in `public/cities/city.schema.json` (a test checks it).
+- `validate/` must refuse whatever the builder cannot do, with a sentence that says where. A test builds cities at random: what the validator accepts has to work.
+- `stock.test.ts` has digests of the stock city. If they change on purpose, say why in the commit.
+- Edits are copies: `withBlock`, and then `findProblems`.
 
 ## Drivers
 
 - `sim/traffic/levels.ts` has the habits of each level. Traffic code asks `car.driver`, never `TRAFFIC_OPTIONS`, for anything a level can change.
 - `HumanError` moves a car off its line by the road driven, never by time: a car that stands still must not slide sideways.
 - Whoever is inside a junction must hold its way (`car.holding`), or others drive into it.
+- `Traffic.hasReason` says if somebody may stand where it does. A new reason to stop (bus stop, loading) goes there, or others honk at it.
 - Tests about obeying rules use normal drivers only (`withTraffic` default).
 
 ## Rules and police
@@ -59,6 +69,14 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 - Roads can pass over each other: compare heights (`LEVEL`) before saying that two things are close.
 - For traffic a highway lane is a `Strip` (no junction) and a city lane is a `Lane`. Choices of drivers there are in `sim/traffic/highwayDriving.ts`; `Population` decides how many cars are in each, and only moves them out of sight.
 - Solids go to the physics engine as compound shapes. Never one collider each: the engine looks at all of them in every step.
+
+## Weather and night
+
+- `sim/weather` decides everything (clock, sun, rain, water on the road, darkness) and `render/weather` only shows it. Traffic reads `conditions`, and tires get their grip from `Weather.gripOn`.
+- The sky has no clock of its own: sun and clouds are functions of `Weather` (`sunAt`, `cloudsAt`) and of options, so the same hour is always the same sky. Never use real time or `Math.random` there.
+- Jumps of the clock go through `setHour`. The sky for reflections is painted again only when it has changed enough, in two frames (`SkyReflection`): it is slow.
+- Street lamps and lamps of other cars are not real lights: hundreds would be too slow. `WorldLook` adds them, and the water, to the shader of every material. Call `look.apply` for everything new in the scene, or it stays dark and dry. Something that shines at night uses `glowsAtNight`.
+- The only real lamp is `BeamLight`, always in the scene: lights that come and go make every shader compile again.
 
 ## Drawing only what is seen
 

@@ -34,6 +34,8 @@ export type CarLights = {
   braking: boolean;
   reversing: boolean;
   signals: LitSides;
+  /** Headlights, and the red lamps behind */
+  lamps: boolean;
 };
 
 const createSignalLamp = () =>
@@ -43,6 +45,9 @@ const createSignalLamp = () =>
     emissiveIntensity: 0,
     roughness: 0.3,
   });
+
+/** Daytime lights, and real ones */
+export const LAMP_GLOW = { off: 0.5, on: 3 } as const;
 
 /** Hatchback built from simple shapes. Its origin is the center of mass */
 export class CarModel {
@@ -56,6 +61,12 @@ export class CarModel {
     emissive: 0xff1a1a,
     emissiveIntensity: 0.15,
     roughness: 0.3,
+  });
+  private readonly headlight = new MeshStandardMaterial({
+    color: 0xf4f6f8,
+    emissive: 0xfff3d6,
+    emissiveIntensity: LAMP_GLOW.off,
+    roughness: 0.15,
   });
   private readonly reverseLight = new MeshStandardMaterial({
     color: 0xd8d8d8,
@@ -86,8 +97,8 @@ export class CarModel {
 
   /** Materials that other cars show in their own way */
   get parts() {
-    const { paint, brakeLight, reverseLight, signalLights } = this;
-    return { paint, brakeLight, reverseLight, signalLights };
+    const { paint, brakeLight, headlight, signalLights } = this;
+    return { paint, brakeLight, headlight, signalLights };
   }
 
   set shellVisible(visible: boolean) {
@@ -105,7 +116,7 @@ export class CarModel {
     pose: TrackedPose,
     blend: number,
     wheels: readonly WheelState[],
-    { braking, reversing, signals }: CarLights,
+    { braking, reversing, signals, lamps }: CarLights,
   ): void {
     this.root.position.lerpVectors(pose.lastPosition, pose.position, blend);
     this.root.quaternion.slerpQuaternions(
@@ -120,7 +131,8 @@ export class CarModel {
       steer.rotation.y = wheel.steerAngle;
       roll.rotation.x = wheel.rotation;
     });
-    this.brakeLight.emissiveIntensity = braking ? 2.6 : 0.15;
+    this.brakeLight.emissiveIntensity = braking ? 2.6 : lamps ? 0.9 : 0.15;
+    this.headlight.emissiveIntensity = lamps ? LAMP_GLOW.on : LAMP_GLOW.off;
     this.reverseLight.emissiveIntensity = reversing ? 1.6 : 0;
     for (const side of ["left", "right"] as const)
       this.signalLights[side].emissiveIntensity = signals[side] ? 3 : 0;
@@ -135,12 +147,6 @@ export class CarModel {
       clearcoat: 1,
     });
     const trim = new MeshStandardMaterial({ color: 0x15171a, roughness: 0.7 });
-    const lamp = new MeshStandardMaterial({
-      color: 0xf4f6f8,
-      emissive: 0xfff3d6,
-      emissiveIntensity: 0.5,
-      roughness: 0.15,
-    });
     const plate = new MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.5 });
 
     const box = (
@@ -167,8 +173,11 @@ export class CarModel {
     box([0.5, 0.11, 0.02], [0, 0.62, -2.045], plate);
 
     for (const side of [1, -1]) {
-      box([0.36, 0.1, 0.1], [side * 0.64, 0.66, 1.96], lamp).rotation.y =
-        side * 0.25;
+      box(
+        [0.36, 0.1, 0.1],
+        [side * 0.64, 0.66, 1.96],
+        this.headlight,
+      ).rotation.y = side * 0.25;
       box([0.3, 0.16, 0.06], [side * 0.68, 0.78, -2], this.brakeLight);
       box([0.1, 0.05, 0.03], [side * 0.48, 0.74, -2.03], this.reverseLight);
       // Front corner, below the brake light, and on the door mirror

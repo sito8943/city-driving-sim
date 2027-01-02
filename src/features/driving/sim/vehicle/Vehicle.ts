@@ -102,6 +102,8 @@ export class Vehicle {
   private readonly forward = new Vector3();
   private readonly left = new Vector3();
   private tractionCut = 1;
+  /** Share of the dry grip that is left: a good driver steers less then */
+  private wetShare = 1;
 
   constructor(
     rapier: Rapier,
@@ -282,7 +284,8 @@ export class Vehicle {
   private updateSteering(dt: number, input: DriverInput): void {
     const speed = Math.abs(this.forwardSpeed);
     const maxSteer = (this.car.steeringLock * Math.PI) / 180;
-    const grip = this.car.tireFriction * this.setup.grip * GRAVITY * 0.95;
+    const grip =
+      this.car.tireFriction * this.setup.grip * this.wetShare * GRAVITY * 0.95;
     const { steerRate, steerSlip, selfSteerFree } = this.tuning;
     const lock = this.features.steeringLimit
       ? Math.min(
@@ -361,6 +364,7 @@ export class Vehicle {
       const surface = this.surfaces(wheel.contact.x, wheel.contact.z);
       contact.friction = this.car.tireFriction * this.setup.grip * surface.grip;
       contact.rollingDrag = surface.rollingDrag;
+      if (wheel.front) this.wetShare = surface.share;
 
       const closing = -pointVelocity.dot(contact.normal);
       const damper =

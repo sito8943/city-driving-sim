@@ -10,10 +10,15 @@ export const SOUND_OPTIONS = {
   /** Tires that roll */
   road: number(1, 0, 4),
   wind: number(1, 0, 4),
+  /** Rain on the road and on the roof, and water under the tires */
+  rain: number(1, 0, 4),
   /** Click of the turn signals */
   signals: number(1, 0, 4),
   /** Bumps and hits */
   impacts: number(1, 0, 4),
+  /** Horns, and how far away those of others are heard (m) */
+  horn: number(1, 0, 4),
+  hornDistance: number(180, 10, 2000),
   /** Other cars */
   traffic: number(1, 0, 4),
   /** Police, and how far away they are heard (m) */

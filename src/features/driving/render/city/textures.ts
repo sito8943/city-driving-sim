@@ -1,5 +1,7 @@
 import type { CanvasTexture } from "three";
 
+import { seededRandom } from "@/features/driving/sim";
+
 import { draw } from "../scene/textures";
 
 /** Meters of wall covered by one repeat of each picture */
@@ -71,6 +73,68 @@ export const facadeTexture = ({
           context.fillRect(x - 40 + bar, y + 92, 3, 62);
       }
     }
+  });
+
+/** Facade pictures covered by one picture of lit windows, each way */
+export const LIT_TILES = 8;
+
+/** Windows of a town at night: behind some of them there is somebody */
+export const litWindowsTexture = (): CanvasTexture => {
+  const texture = draw(1024, (context) => {
+    context.fillStyle = "#000000";
+    context.fillRect(0, 0, 1024, 1024);
+    const random = seededRandom(5150);
+    const bays = LIT_TILES * 2;
+    const scale = 1024 / (bays * 256);
+    for (let floor = 0; floor < bays; floor += 1)
+      for (let bay = 0; bay < bays; bay += 1) {
+        if (random() > 0.3) continue;
+        const shade = 0.35 + random() * 0.65;
+        const cool = random() < 0.2;
+        const [red, green, blue] = (
+          cool ? [190, 215, 255] : [255, 196, 118]
+        ).map((channel) => Math.round(channel * shade));
+        context.fillStyle = `rgb(${red},${green},${blue})`;
+        const [x, y] = [bay * 256 + 82, floor * 256 + 54];
+        for (const pane of [0, 49])
+          context.fillRect(
+            (x + pane) * scale,
+            y * scale,
+            43 * scale,
+            150 * scale,
+          );
+      }
+  });
+  texture.repeat.setScalar(1 / LIT_TILES);
+  return texture;
+};
+
+/** What shines in `shopTexture` at night: warm, with goods in front */
+export const litShopTexture = (): CanvasTexture =>
+  draw(256, (context) => {
+    context.fillStyle = "#000000";
+    context.fillRect(0, 0, 256, 256);
+    const random = seededRandom(88);
+    for (const left of [17, 94]) {
+      const light = context.createLinearGradient(0, 69, 0, 215);
+      light.addColorStop(0, "#ffe2b4");
+      light.addColorStop(0.35, "#c9985c");
+      light.addColorStop(1, "#5a3d22");
+      context.fillStyle = light;
+      context.fillRect(left, 69, 71, 146);
+      for (const shelf of [128, 166, 204]) {
+        context.fillStyle = "#2a1c10";
+        context.fillRect(left, shelf, 71, 3);
+        for (let x = left + 3; x < left + 62; x += 9) {
+          const height = 8 + random() * 16;
+          const hue = Math.round(random() * 360);
+          context.fillStyle = `hsl(${hue} 16% ${14 + random() * 22}%)`;
+          context.fillRect(x, shelf - height, 6, height);
+        }
+      }
+    }
+    context.fillStyle = "#6b4f31";
+    context.fillRect(196, 65, 38, 20);
   });
 
 /** Ground floor: a shop window with its awning and a front door */

@@ -12,17 +12,20 @@ export class FaceBuilder {
    * @param across - picture repeats from the first corner to the second
    * @param up - picture repeats from the second corner to the third
    * @param start - place in the picture of the first corner, going up
+   * @param side - the same, going across
    */
   add(
     [a, b, c, d]: readonly [Corner, Corner, Corner, Corner],
     across = 1,
     up = 1,
     start = 0,
+    side = 0,
   ): void {
     const end = start + up;
+    const far = side + across;
     this.positions.push(...a, ...b, ...c, ...a, ...c, ...d);
-    this.uvs.push(0, start, across, start, across, end);
-    this.uvs.push(0, start, across, end, 0, end);
+    this.uvs.push(side, start, far, start, far, end);
+    this.uvs.push(side, start, far, end, side, end);
   }
 
   /** Flat rectangle on the ground, facing up */

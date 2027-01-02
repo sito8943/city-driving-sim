@@ -13,6 +13,8 @@ export const TRAFFIC_OPTIONS = {
   slam: number(40, 1, 400),
   /** Braking before a turn (m/s2) */
   turnBrake: number(1.4, 0.3, 6),
+  /** They honk when somebody makes them brake harder than this (m/s2) */
+  scare: number(5, 1, 20),
   /** Sideways acceleration in turns (m/s2) */
   cornering: number(2, 0.5, 8),
   /** Time kept to the car in front (s) */

@@ -10,54 +10,49 @@ import {
 } from "@/features/driving/sim/place";
 import { SurfaceKind } from "@/features/driving/sim/surface";
 
+import { CORNER_RADIUS, KERB_HEIGHT, LAMP_HEIGHT } from "./constants";
+import { createGateAreas, createOuterSidewalks } from "./edges";
+import { inside, insideOutline } from "./geometry";
 import {
-  COLUMNS,
-  CORNER_RADIUS,
-  AVENUE_HALF,
-  KERB_HEIGHT,
-  LAMP_HEIGHT,
-  ROWS,
-  SIDEWALK_WIDTH,
-} from "./constants";
-import {
-  CITY,
-  createApproaches,
-  createBlocks,
   createBuildings,
-  createLamps,
-  createCrossingSigns,
-  createGateAreas,
-  createLimitSigns,
+  createIslands,
+  createLots,
   createNamePlates,
-  createOuterSidewalks,
   createParkTrees,
-  insideOutline,
-  roundedOutline,
-  shrink,
-} from "./layout";
+  createSlabs,
+} from "./lots";
+import { CityMap } from "./map";
 import { STOCK_LIGHTS, type LightOptions } from "./options";
+import {
+  BLOCK_KINDS,
+  CityPlanError,
+  HEADINGS,
+  lotOf,
+  STOCK_CITY,
+  type CityPlan,
+} from "./plan";
 import { cycleOf, lightAt, redTimeLeft } from "./signals";
+import {
+  createApproaches,
+  createCrossingSigns,
+  createLamps,
+  createLimitSigns,
+} from "./streets";
 import {
   Control,
   type Approach,
   type Area,
+  type Building,
+  type Island,
   type LightColor,
+  type LimitSign,
+  type Lot,
+  type NamePlate,
   type Outline,
-  type Street,
+  type Post,
   type StreetSpot,
 } from "./types";
-
-const inside = ({ minX, maxX, minZ, maxZ }: Area, x: number, z: number) =>
-  x >= minX && x <= maxX && z >= minZ && z <= maxZ;
-
-/** Inside an area whose corners are round */
-const insideRounded = (area: Area, x: number, z: number): boolean => {
-  if (!inside(area, x, z)) return false;
-  const core = shrink(area, CORNER_RADIUS);
-  const beyondX = Math.max(core.minX - x, 0, x - core.maxX);
-  const beyondZ = Math.max(core.minZ - z, 0, z - core.maxZ);
-  return Math.hypot(beyondX, beyondZ) <= CORNER_RADIUS;
-};
+import { findProblems } from "./validate";
 
 const post = (x: number, z: number, width: number, height: number): Solid => ({
   x,
@@ -75,38 +70,62 @@ const slab = (outline: Outline): Float32Array =>
     outline.flatMap(([x, z]) => [x, -0.2, z, x, KERB_HEIGHT, z]),
   );
 
-const near = (streets: readonly Street[], place: number, more = 0) =>
-  streets.find(({ at, half }) => Math.abs(place - at) <= half + more);
+/** Where the drive begins: in the right lane of a street */
+const spawnOf = (map: CityMap, { spawn }: CityPlan) => {
+  const { line, character, meters } = spawn;
+  const heading = HEADINGS[spawn.heading];
+  const [column, row] = [map.columns[character - 1], map.rows[line - 1]];
+  const { street } = heading.x === 0 ? column : row;
+  if (!street) throw new Error("The drive does not begin in a street");
+  const right = street.half * (1 - 1 / (street.lanes * 2));
+  const along = (min: number, max: number, way: number) =>
+    way > 0 ? min + meters : max - meters;
+  // Right of the heading is (-z, x)
+  return {
+    position:
+      heading.x === 0
+        ? new Vector3(
+            street.at - heading.z * right,
+            0.02,
+            along(row.min, row.max, heading.z),
+          )
+        : new Vector3(
+            along(column.min, column.max, heading.x),
+            0.02,
+            street.at + heading.x * right,
+          ),
+    rotation: new Quaternion().setFromAxisAngle(
+      new Vector3(0, 1, 0),
+      Math.atan2(heading.x, heading.z),
+    ),
+  };
+};
 
-/** Small city: two avenues with traffic lights and a grid of streets */
+/** City built from the blocks of a plan, with a highway around it */
 export class City implements DrivingPlace {
   readonly id = PlaceId.City;
   readonly cones: readonly Vector3[] = [];
-  readonly spawn = {
-    // Right lane of the avenue, heading for the main junction
-    position: new Vector3(
-      COLUMNS[2].at - COLUMNS[2].half * 0.75,
-      0.02,
-      ROWS[1].at + 30,
-    ),
-    rotation: new Quaternion(),
-  };
+  readonly spawn: DrivingPlace["spawn"];
+  /** Streets and lots, where each of them is */
+  readonly map: CityMap;
   /** Around the city, and away from it */
-  readonly highway = new Highway(
-    [CITY.maxX, CITY.maxZ, -CITY.minX, -CITY.minZ],
-    [AVENUE_HALF / 4, (AVENUE_HALF * 3) / 4],
-  );
+  readonly highway: Highway;
   readonly groundReach = EAST.end + 700;
-  readonly outerSidewalks = createOuterSidewalks();
-  readonly gateAreas = createGateAreas();
-  readonly blocks = createBlocks();
-  readonly buildings = createBuildings(this.blocks);
-  readonly approaches = createApproaches();
-  readonly limitSigns = createLimitSigns(this.approaches);
-  readonly crossingSigns = createCrossingSigns(this.approaches);
-  readonly namePlates = createNamePlates(this.blocks);
-  readonly lamps = createLamps();
-  readonly trees = createParkTrees(this.blocks);
+  /** Solid ground of the blocks, in pieces without dents */
+  readonly slabs: readonly Outline[];
+  /** The same ground as it looks: one shape for every block */
+  readonly islands: readonly Island[];
+  /** What is behind the sidewalks */
+  readonly lots: readonly Lot[];
+  readonly outerSidewalks: readonly Outline[];
+  readonly gateAreas: readonly Area[];
+  readonly buildings: readonly Building[];
+  readonly approaches: readonly Approach[];
+  readonly limitSigns: readonly LimitSign[];
+  readonly crossingSigns: readonly Post[];
+  readonly namePlates: readonly NamePlate[];
+  readonly lamps: readonly Post[];
+  readonly trees: ReadonlyArray<[number, number, number]>;
   readonly solids: readonly Solid[];
   readonly hulls: readonly Float32Array[];
   /** City clock (s), which drives the traffic lights */
@@ -114,7 +133,31 @@ export class City implements DrivingPlace {
   /** How long each color of the traffic lights lasts */
   lights: Readonly<LightOptions> = STOCK_LIGHTS;
 
-  constructor() {
+  /** @param plan - what to build. Throws `CityPlanError` if it cannot be */
+  constructor(plan: CityPlan = STOCK_CITY) {
+    const problems = findProblems(plan);
+    if (problems.length > 0) throw new CityPlanError(problems);
+    const map = new CityMap(plan);
+    this.map = map;
+    const { area } = map;
+    const { half } = BLOCK_KINDS.avenue.road;
+    this.highway = new Highway(
+      [area.maxX, area.maxZ, -area.minX, -area.minZ],
+      [half / 4, (half * 3) / 4],
+    );
+    this.spawn = spawnOf(map, plan);
+    this.slabs = createSlabs(map);
+    this.islands = createIslands(map);
+    this.lots = createLots(map);
+    this.outerSidewalks = createOuterSidewalks(map);
+    this.gateAreas = createGateAreas(map);
+    this.buildings = createBuildings(this.lots, plan.seeds.houses);
+    this.trees = createParkTrees(map, this.lots, plan.seeds.trees);
+    this.namePlates = createNamePlates(map, this.lots);
+    this.approaches = createApproaches(map);
+    this.limitSigns = createLimitSigns(this.approaches);
+    this.crossingSigns = createCrossingSigns(this.approaches);
+    this.lamps = createLamps(map);
     this.solids = [
       ...this.buildings.map(({ minX, maxX, minZ, maxZ, height }): Solid => ({
         x: (minX + maxX) / 2,
@@ -136,14 +179,16 @@ export class City implements DrivingPlace {
       ...this.highway.solids,
     ];
     this.hulls = [
-      ...this.blocks.map((block) => slab(roundedOutline(block, CORNER_RADIUS))),
+      ...this.slabs.map(slab),
       ...this.outerSidewalks.map(slab),
       ...this.highway.hulls,
     ];
   }
 
   readonly surfaceAt = (x: number, z: number): SurfaceKind => {
-    if (!inside(CITY, x, z)) {
+    const { map } = this;
+    const place = map.placeAt(x, z);
+    if (!place) {
       if (this.outerSidewalks.some((outline) => insideOutline(outline, x, z)))
         return SurfaceKind.Sidewalk;
       return this.gateAreas.some((area) => inside(area, x, z)) ||
@@ -151,14 +196,16 @@ export class City implements DrivingPlace {
         ? SurfaceKind.Asphalt
         : SurfaceKind.Grass;
     }
-    const block = this.blocks.find((area) => insideRounded(area, x, z));
-    if (!block) return SurfaceKind.Asphalt;
-    const onGrass = block.park && inside(shrink(block, SIDEWALK_WIDTH), x, z);
-    return onGrass ? SurfaceKind.Grass : SurfaceKind.Sidewalk;
+    const kind = map.kindAt(place);
+    const lot = kind && lotOf(kind);
+    if (!lot || map.isCutCorner(place, x, z)) return SurfaceKind.Asphalt;
+    return lot.grass && map.isBehindSidewalk(place, x, z)
+      ? SurfaceKind.Grass
+      : SurfaceKind.Sidewalk;
   };
 
   distanceToCenter(x: number, z: number): number {
-    if (!inside(CITY, x, z)) {
+    if (!inside(this.map.area, x, z)) {
       const lanes = this.highway
         .roadsAt(x, z, EDGE.slip)
         .flatMap((road) =>
@@ -168,16 +215,13 @@ export class City implements DrivingPlace {
         );
       return Math.min(...lanes);
     }
-    return Math.min(
-      ...COLUMNS.map(({ at }) => Math.abs(x - at)),
-      ...ROWS.map(({ at }) => Math.abs(z - at)),
-    );
+    return this.map.distanceTo(x, z);
   }
 
   /** The limit of the street the car drives along */
   noticeAt(position: Vector3, heading: Vector3): SpeedNotice | undefined {
     const { x, z } = position;
-    if (!inside(CITY, x, z)) {
+    if (!inside(this.map.area, x, z)) {
       const road = this.highway.roadFor(position, heading);
       return road && { kind: SignKind.Limit, kmh: road.section.kmh };
     }
@@ -190,18 +234,20 @@ export class City implements DrivingPlace {
     { x, z }: { x: number; z: number },
     heading: { x: number; z: number },
   ): StreetSpot | undefined {
-    if (!inside(CITY, x, z)) return undefined;
     const alongZ = Math.abs(heading.z) > Math.abs(heading.x);
-    const street = alongZ ? near(COLUMNS, x) : near(ROWS, z);
-    if (!street) return undefined;
-    const across = alongZ
-      ? near(ROWS, z, CORNER_RADIUS)
-      : near(COLUMNS, x, CORNER_RADIUS);
+    const run = this.map.runAt(alongZ ? "z" : "x", x, z);
+    if (!run) return undefined;
+    const { street, junctions } = run;
     // Right of the heading is (-z, x)
     const right = alongZ
       ? (street.at - x) * Math.sign(heading.z)
       : (z - street.at) * Math.sign(heading.x);
-    return { street, right, junction: across !== undefined };
+    const junction = junctions.some(({ rowStreet, columnStreet }) => {
+      const across = alongZ ? rowStreet : columnStreet;
+      const distance = Math.abs((alongZ ? z : x) - across.at);
+      return distance <= across.half + CORNER_RADIUS;
+    });
+    return { street, right, junction };
   }
 
   advance(seconds: number): void {

@@ -28,7 +28,8 @@ type Stock = Record<
   | "overtake"
   | "overtakeGap"
   | "wander"
-  | "turnWide",
+  | "turnWide"
+  | "patience",
   number
 >;
 
@@ -63,6 +64,8 @@ const levelOptions = (stock: Stock) =>
     wander: number(stock.wander, 0, 0.6),
     /** Turns too wide, or cuts the corner when it is negative (m) */
     turnWide: number(stock.turnWide, -0.8, 0.8),
+    /** Time behind somebody who does not go before it honks (s) */
+    patience: number(stock.patience, 0.2, 600),
   }) as const;
 
 export const LEVEL_OPTIONS = {
@@ -85,6 +88,7 @@ export const LEVEL_OPTIONS = {
     overtakeGap: 4,
     wander: 0.28,
     turnWide: 0.5,
+    patience: 9,
   }),
   normals: levelOptions({
     share: 5,
@@ -104,6 +108,7 @@ export const LEVEL_OPTIONS = {
     overtakeGap: 2,
     wander: 0.09,
     turnWide: 0.12,
+    patience: 5,
   }),
   skilled: levelOptions({
     share: 2,
@@ -123,6 +128,7 @@ export const LEVEL_OPTIONS = {
     overtakeGap: 1.6,
     wander: 0.03,
     turnWide: 0,
+    patience: 6,
   }),
   reckless: levelOptions({
     share: 1,
@@ -142,6 +148,7 @@ export const LEVEL_OPTIONS = {
     overtakeGap: 0.6,
     wander: 0.12,
     turnWide: -0.6,
+    patience: 1.5,
   }),
 } as const;
 

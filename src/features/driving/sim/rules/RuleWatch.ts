@@ -16,12 +16,14 @@ const MOVING = 2;
 /** The middle of the car is this far over the middle of the road (m) */
 const OVER_MIDDLE = 0.6;
 
-type Lasting = "speeding" | "wrongWay" | "sidewalk";
+type Lasting = "speeding" | "wrongWay" | "sidewalk" | "noLights";
 
 /** What the car does now */
 export type Motion = {
   position: { x: number; y: number; z: number };
   velocity: { x: number; z: number };
+  /** Without lights when they are needed */
+  unlit?: boolean;
 };
 
 /** Notices every rule the player breaks, whether somebody sees it or not */
@@ -38,6 +40,7 @@ export class RuleWatch {
     speeding: 0,
     wrongWay: 0,
     sidewalk: 0,
+    noLights: 0,
   };
   private readonly lasting = new Map<Lasting, Deed>();
   /** Time left to those that are over at once (s) */
@@ -95,6 +98,12 @@ export class RuleWatch {
       Offense.Sidewalk,
       speed > MOVING && this.city.surfaceAt(x, z) === SurfaceKind.Sidewalk,
       this.options.sidewalkTime,
+      seconds,
+    );
+    this.keep(
+      Offense.NoLights,
+      speed > MOVING && motion.unlit === true,
+      this.options.lightsTime,
       seconds,
     );
     const broken = this.line.watch(

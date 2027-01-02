@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { Weather } from "@/features/driving/sim/weather";
 import { createTrafficSim, leaveTown, PARKED } from "@/test/citySim";
 import { initPhysics } from "@/test/simHarness";
 
@@ -23,7 +24,15 @@ const only = (level: DriverLevel) =>
   }) as typeof STOCK_LEVELS;
 
 const driver = (level: DriverLevel) =>
-  new Driver({ ...only(level), traffic: STOCK_TRAFFIC }, 0.5, 0.5);
+  new Driver(
+    {
+      ...only(level),
+      traffic: STOCK_TRAFFIC,
+      conditions: new Weather().conditions,
+    },
+    0.5,
+    0.5,
+  );
 
 const overlap = (a: TrafficCar, b: TrafficCar) =>
   [-1.3, 0, 1.3].some((i) =>

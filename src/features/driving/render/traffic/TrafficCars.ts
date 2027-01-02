@@ -11,6 +11,7 @@ import {
   Quaternion,
   Vector3,
   type BufferGeometry,
+  type Fog,
   type Material,
 } from "three";
 
@@ -23,10 +24,12 @@ import {
   WHEEL_WIDTH,
   WHEELBASE,
   type TrafficCar,
+  type Weather,
 } from "@/features/driving/sim";
 
-import { BODY_SHIFT, CarModel } from "../car";
+import { BODY_SHIFT, CarModel, LAMP_GLOW } from "../car";
 import { CulledInstances, sortVisible, type Visibility } from "../visibility";
+import { CarGlow } from "./CarGlow";
 import { merge } from "./merge";
 import { PoliceParts } from "./PoliceParts";
 import { learnerTexture } from "./textures";
@@ -42,6 +45,8 @@ const WHEELS = [
 /** Lamp colors: [off, on] */
 const LAMPS = {
   brake: [0x4a0a0d, 0xff2d22],
+  /** Not braking, with the lights on */
+  tail: [0x9c1712, 0xff2d22],
   signal: [0x5c3410, 0xffa21c],
 } as const;
 
@@ -73,6 +78,9 @@ export class TrafficCars {
   private readonly learners: CulledInstances;
 
   private readonly police: PoliceParts;
+  private readonly glow: CarGlow;
+  private readonly headlight: MeshStandardMaterial;
+  private lampsOn = false;
   private clock = 0;
 
   private readonly matrix = new Matrix4();
@@ -86,7 +94,8 @@ export class TrafficCars {
 
   constructor(cars: readonly TrafficCar[]) {
     const model = new CarModel([], false);
-    const { paint, brakeLight, signalLights } = model.parts;
+    const { paint, brakeLight, signalLights, headlight } = model.parts;
+    this.headlight = headlight;
     // From the player's center of mass to the ground below the middle
     model.root.position.set(0, MASS_HEIGHT, -BODY_SHIFT);
     model.root.updateMatrixWorld(true);
@@ -129,11 +138,13 @@ export class TrafficCars {
       cars.length,
     );
     this.police = new PoliceParts(cars.length);
+    this.glow = new CarGlow(cars.length);
     this.root.add(
       ...this.bodies,
       ...this.wheels,
       this.learners,
       this.police.root,
+      this.glow.root,
     );
     // Before the first draw, or the shaders would not know about colors
     cars.forEach((car, slot) => this.colorize(car, slot));
@@ -155,6 +166,7 @@ export class TrafficCars {
   ): void {
     this.clock += elapsed;
     this.police.begin();
+    this.glow.begin();
     const { items, shadows } = sortVisible(
       cars.length,
       visibility,
@@ -175,6 +187,7 @@ export class TrafficCars {
         .multiply(this.part.makeTranslation(0, -TILT_HEIGHT, 0))
         .premultiply(this.matrix);
       for (const body of this.bodies) body.setMatrixAt(slot, this.tilted);
+      if (this.lampsOn) this.glow.add(this.tilted, car.braking);
       if (car.driver.level === DriverLevel.Rookie) {
         this.learners.setMatrixAt(learners, this.tilted);
         learners += 1;
@@ -207,9 +220,17 @@ export class TrafficCars {
     });
     this.learners.show(learners, 0);
     this.police.show();
+    this.glow.show();
     for (const mesh of this.bodies) mesh.show(items.length, shadows);
     for (const mesh of this.wheels)
       mesh.show(items.length * WHEELS.length, shadows * WHEELS.length);
+  }
+
+  /** Everybody has the lights on when they are needed */
+  shine({ lampsNeeded, dark }: Weather, fog: Fog): void {
+    this.lampsOn = lampsNeeded;
+    this.headlight.emissiveIntensity = LAMP_GLOW[lampsNeeded ? "on" : "off"];
+    this.glow.shine(lampsNeeded, dark, fog);
   }
 
   /** The copies of a car change place every frame, so its colors follow */
@@ -226,7 +247,7 @@ export class TrafficCars {
       slot,
       this.color.set(police ? POLICE_COLOR : CAR_COLORS[color]),
     );
-    paint(this.lamps.brake, braking, LAMPS.brake);
+    paint(this.lamps.brake, braking, LAMPS[this.lampsOn ? "tail" : "brake"]);
     paint(this.lamps.left, lit.left, LAMPS.signal);
     paint(this.lamps.right, lit.right, LAMPS.signal);
   }

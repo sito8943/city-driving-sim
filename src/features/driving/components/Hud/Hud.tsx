@@ -7,6 +7,7 @@ import { SignalArrows } from "@/features/driving/components/SignalArrows";
 import { SpeedSign } from "@/features/driving/components/SpeedSign";
 import { TireGrid } from "@/features/driving/components/TireGrid";
 import type { DrivingGame } from "@/features/driving/game";
+import { Beam } from "@/features/driving/sim";
 
 import "./styles.css";
 
@@ -28,6 +29,10 @@ function Hud({ game, signAlert }: HudProps) {
     { key: "tractionControl", on: telemetry.tractionControl },
     { key: "stability", on: telemetry.stability },
     { key: "handbrake", on: telemetry.handbrake },
+    {
+      key: telemetry.beam === Beam.High ? "highBeam" : "lowBeam",
+      on: telemetry.beam !== Beam.Off,
+    },
   ] as const;
 
   return (

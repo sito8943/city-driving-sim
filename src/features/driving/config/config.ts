@@ -45,6 +45,7 @@ export const parseConfig = (
     pedestrians: read("pedestrians"),
     rules: read("rules"),
     police: read("police"),
+    weather: read("weather"),
   };
   return { value, ignored };
 };

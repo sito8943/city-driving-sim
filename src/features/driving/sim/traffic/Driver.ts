@@ -5,10 +5,13 @@ import {
   type LevelOptions,
 } from "./levels";
 import { HumanError } from "./HumanError";
+import type { Conditions } from "@/features/driving/sim/weather";
 import type { TrafficOptions } from "./options";
 
 type DriverRules = Readonly<DriverLevels> & {
   traffic: Readonly<TrafficOptions>;
+  /** What the weather does to everybody */
+  conditions: Readonly<Conditions>;
 };
 
 /** What a driver wanted some time ago (m/s2) */
@@ -56,6 +59,7 @@ export class Driver {
     return (
       (slowestDriver + this.temper * (fastestDriver - slowestDriver)) *
       this.habits.speed *
+      this.rules.conditions.speed *
       this.hurry
     );
   }
@@ -65,11 +69,16 @@ export class Driver {
   }
 
   get brake(): number {
-    return this.rules.traffic.brake * this.habits.brake;
+    return this.rules.traffic.brake * this.habits.brake * this.grip;
   }
 
   get turnBrake(): number {
-    return this.rules.traffic.turnBrake * this.habits.brake;
+    return this.rules.traffic.turnBrake * this.habits.brake * this.grip;
+  }
+
+  /** Hardest braking the road allows (m/s2) */
+  get panic(): number {
+    return this.rules.traffic.panic * this.grip;
   }
 
   get pedal(): number {
@@ -77,15 +86,29 @@ export class Driver {
   }
 
   get cornering(): number {
-    return this.rules.traffic.cornering * this.habits.cornering * this.hurry;
+    const { cornering } = this.rules.traffic;
+    return cornering * this.habits.cornering * this.hurry * this.grip;
   }
 
   get headway(): number {
-    return (this.rules.traffic.headway * this.habits.headway) / this.hurry;
+    const { traffic, conditions } = this.rules;
+    return (
+      (traffic.headway * this.habits.headway * conditions.headway) / this.hurry
+    );
   }
 
   get lineHeadway(): number {
     return this.rules.traffic.lineHeadway * this.habits.headway;
+  }
+
+  /** Time behind somebody who does not go, before it honks (s) */
+  get patience(): number {
+    return this.habits.patience * (1.3 - 0.6 * this.temper);
+  }
+
+  /** Could go, but has not noticed yet */
+  get hesitates(): boolean {
+    return this.hesitated > 0;
   }
 
   get yieldTime(): number {
@@ -116,11 +139,20 @@ export class Driver {
     return this.hesitated > this.habits.hesitation ? noticed : 0;
   }
 
+  /** Somebody honks at it: no more dreaming */
+  hearHorn(): void {
+    if (this.hesitates) this.hesitated = Infinity;
+  }
+
   /** In another place: nothing of before counts */
   forget(): void {
     this.thoughts = [];
     this.hesitated = 0;
     this.error.forget();
+  }
+
+  private get grip(): number {
+    return this.rules.conditions.grip;
   }
 
   private levelNow(): DriverLevel {

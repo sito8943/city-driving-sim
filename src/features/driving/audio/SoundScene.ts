@@ -2,10 +2,12 @@ import { SurfaceKind } from "@/features/driving/sim";
 
 import { CLICK_OUTSIDE, FOLLOW, IMPACT, OPEN_AIR } from "./constants";
 import { EngineVoice } from "./EngineVoice";
+import { Horns } from "./Horns";
 import {
   engineVolume,
   impactVolume,
   roadVolume,
+  sprayVolume,
   squeal,
   windVolume,
 } from "./levels";
@@ -29,8 +31,11 @@ export class SoundScene {
   private readonly road: Voice;
   private readonly roadTone: BiquadFilterNode;
   private readonly wind: Voice;
+  private readonly spray: Voice;
+  private readonly rain: Voice;
   private readonly traffic: TrafficSound;
   private readonly siren: Siren;
+  private readonly horns: Horns;
   private arrowsOn = false;
   private sinceImpact = 0;
   private lastVelocity: { x: number; y: number; z: number } | undefined;
@@ -69,8 +74,24 @@ export class SoundScene {
     });
     windTone.connect(this.outside);
     this.wind = new Voice(context, recordings.noise, windTone);
+    // Water hisses, and dry asphalt rumbles
+    const sprayTone = new BiquadFilterNode(context, {
+      type: "bandpass",
+      frequency: 2600,
+      Q: 0.4,
+    });
+    sprayTone.connect(this.outside);
+    this.spray = new Voice(context, recordings.noise, sprayTone);
+    const rainTone = new BiquadFilterNode(context, {
+      type: "highpass",
+      frequency: 900,
+    });
+    // On the roof over the driver, so the car does not keep it out
+    rainTone.connect(this.cabin);
+    this.rain = new Voice(context, recordings.rain, rainTone);
     this.traffic = new TrafficSound(context, recordings, this.outside);
     this.siren = new Siren(context, recordings, this.outside);
+    this.horns = new Horns(context, recordings, this.outside);
   }
 
   /** @param frame - what happens now */
@@ -125,8 +146,20 @@ export class SoundScene {
       1 + Math.abs(speed) / 90,
       FOLLOW.noise,
     );
+    const { water, air } = sim.weather;
+    this.spray.set(
+      sprayVolume(speed, water) * 0.45 * options.rain,
+      1,
+      FOLLOW.noise,
+    );
+    this.rain.set(
+      air.rain * (inside ? 0.3 : 0.2) * options.rain,
+      1,
+      FOLLOW.noise,
+    );
     this.traffic.update(frame);
     this.siren.update(frame);
+    this.horns.update(frame);
     this.clickArrows(frame);
     this.hit(frame);
   }

@@ -8,15 +8,17 @@ import {
   type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { Button, IconButton, Spinner } from "@sito/ui";
+import { IconButton, Spinner } from "@sito/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { chosenCity } from "@/features/driving/cities";
 import { DriveReport } from "@/features/driving/components/DriveReport";
 import { Hud } from "@/features/driving/components/Hud";
 import { KeyDisplay } from "@/features/driving/components/KeyDisplay";
 import { PauseDialog } from "@/features/driving/components/PauseDialog";
 import { PoliceNotice } from "@/features/driving/components/PoliceNotice";
+import { StartFailure } from "@/features/driving/components/StartFailure";
 import { TuningPanel } from "@/features/driving/components/TuningPanel";
 import { withFlags } from "@/features/driving/flags";
 import {
@@ -28,9 +30,11 @@ import {
 import {
   loadPlace,
   loadSetup,
+  loadSky,
   loadSound,
   savePlace,
   saveSetup,
+  saveSky,
   saveSound,
 } from "@/features/driving/setup";
 import type { CarSetup, DriveSummary, PlaceId } from "@/features/driving/sim";
@@ -51,6 +55,7 @@ function DrivePage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [setup, setSetup] = useState(loadSetup);
   const [place, setPlace] = useState(loadPlace);
+  const [city] = useState(() => chosenCity(window.location.search));
   const flags = useCarFlags();
   const config = useGameConfig();
   const carSetup = useMemo(() => withFlags(setup, flags), [setup, flags]);
@@ -58,21 +63,31 @@ function DrivePage() {
   const [hasDriven, setHasDriven] = useState(false);
   const [tuning, setTuning] = useState(false);
   const [sound, setSound] = useState(loadSound);
+  const [sky, setSky] = useState(loadSky);
   const [summary, setSummary] = useState<DriveSummary>();
 
   const pause = useCallback(() => setPaused(true), []);
   const toggleTuning = useCallback(() => setTuning((open) => !open), []);
   const toggleSound = useCallback(() => setSound((on) => !on), []);
   useEffect(() => saveSound(sound), [sound]);
-  const { game, status } = useDrivingGame({
+  const keepHour = useCallback(
+    (hour: number) =>
+      setSky((last) => (last.hour === hour ? last : { ...last, hour })),
+    [],
+  );
+  useEffect(() => saveSky(sky), [sky]);
+  const { game, status, problems } = useDrivingGame({
     canvasRef,
     place,
+    city,
     setup: carSetup,
     flags,
     config,
     paused,
     sound,
+    sky,
     onPause: pause,
+    onHour: keepHour,
     onToggleTuning: toggleTuning,
     onToggleSound: toggleSound,
   });
@@ -116,17 +131,7 @@ function DrivePage() {
         </div>
       ) : null}
       {status === GameStatus.Failed ? (
-        <div className="drive-message" role="alert">
-          <h1>{t("_pages:status.failed")}</h1>
-          <p>{t("_pages:status.failedHint")}</p>
-          <Button
-            color="primary"
-            variant="submit"
-            onClick={() => window.location.reload()}
-          >
-            {t("_pages:status.retry")}
-          </Button>
-        </div>
+        <StartFailure problems={problems} />
       ) : null}
       {game ? (
         <>
@@ -166,6 +171,9 @@ function DrivePage() {
         first={!hasDriven}
         place={place}
         onPlaceChange={changePlace}
+        sky={sky}
+        onSkyChange={setSky}
+        clock={config.weather}
         onResume={() => {
           setPaused(false);
           setHasDriven(true);

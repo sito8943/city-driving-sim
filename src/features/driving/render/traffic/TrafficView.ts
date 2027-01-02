@@ -1,10 +1,11 @@
-import { Group, type Object3D } from "three";
+import { Group, type Fog, type Object3D } from "three";
 
-import type { DrivingSim } from "@/features/driving/sim";
+import type { DrivingSim, Weather } from "@/features/driving/sim";
 
 import { disposeTree } from "../disposeTree";
 import type { GraphicsOptions } from "../options";
 import type { Visibility } from "../visibility";
+import type { WorldLook } from "../weather";
 import { Crowd } from "./Crowd";
 import { TrafficCars } from "./TrafficCars";
 
@@ -19,7 +20,10 @@ export class TrafficView {
   private cars: Sized<TrafficCars>;
   private crowd: Sized<Crowd>;
 
-  constructor(users: RoadUsers) {
+  private readonly look: WorldLook;
+
+  constructor(users: RoadUsers, look: WorldLook) {
+    this.look = look;
     this.cars = this.createCars(users);
     this.crowd = this.createCrowd(users);
   }
@@ -66,14 +70,21 @@ export class TrafficView {
       );
   }
 
+  /** Lamps of the cars. Call after `update`, with the fog of this frame */
+  shine(weather: Weather, fog: Fog): void {
+    this.cars.view.shine(weather, fog);
+  }
+
   private createCars({ cars }: RoadUsers): Sized<TrafficCars> {
     const view = new TrafficCars(cars);
+    this.look.apply(view.root);
     this.root.add(view.root);
     return { size: cars.length, view };
   }
 
   private createCrowd({ people: { walkers } }: RoadUsers): Sized<Crowd> {
     const view = new Crowd(walkers);
+    this.look.apply(view.root);
     this.root.add(view.root);
     return { size: walkers.length, view };
   }

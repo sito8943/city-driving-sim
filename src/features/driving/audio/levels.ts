@@ -73,6 +73,15 @@ export const roadVolume = (speed: number, surface: SurfaceKind): number =>
   clamp(Math.abs(speed) / 35, 0, 1) ** 0.6 *
   (surface === SurfaceKind.Grass ? 2.4 : 1);
 
+/**
+ * Water that the tires throw: nothing when walking, loud on a wet highway
+ * @param speed - of the car (m/s)
+ * @param water - on the road, 0 to 1
+ * @returns volume, 0 to 1
+ */
+export const sprayVolume = (speed: number, water: number): number =>
+  water * clamp(Math.abs(speed) / 30, 0, 1) ** 1.2;
+
 /** @returns volume of the wind, 0 to 1 */
 export const windVolume = (speed: number): number =>
   clamp(Math.abs(speed) / 45, 0, 1.3) ** 2;
@@ -106,6 +115,17 @@ export const distanceVolume = (distance: number, farthest: number): number =>
 /** Made to be heard from far away, but not to hurt from close */
 export const sirenVolume = (distance: number, farthest: number): number =>
   (0.55 / (1 + distance / 35)) * (1 - rise(distance, farthest * 0.6, farthest));
+
+/** @returns volume of the horn of another car */
+export const hornVolume = (distance: number, farthest: number): number =>
+  (0.5 / (1 + distance / 18)) * (1 - rise(distance, farthest * 0.5, farthest));
+
+/**
+ * @param index - of the car: each one always sounds the same
+ * @returns pitch of its horn, compared with the recording
+ */
+export const hornPitch = (index: number): number =>
+  0.84 + 0.38 * ((index * 0.618034) % 1);
 
 /**
  * Pitch of something that moves, as in a siren that passes by

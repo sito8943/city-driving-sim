@@ -43,11 +43,12 @@ export const createTrafficSim = (
   levels?: Partial<Record<DriverLevel, number>>,
   highwayCars?: number,
   policeCars?: number,
+  city = new City(),
 ) => {
   const sim = new DrivingSim(
     RAPIER,
     STOCK_SETUP,
-    new City(),
+    city,
     withTraffic(cars, people, levels, highwayCars, policeCars),
   );
   if (!sim.traffic) throw new Error("No traffic");

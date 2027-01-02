@@ -3,6 +3,8 @@
     "loading": "Cargando el simulador…",
     "failed": "El simulador no pudo arrancar",
     "failedHint": "Necesita WebGL 2. Comprueba que la aceleración por hardware está activa en el navegador y vuelve a intentarlo.",
+    "badCity": "Esta ciudad no se puede construir",
+    "badCityHint": "Corrige su fichero en public/cities, o abre la página sin ?city= para conducir en la de siempre.",
     "retry": "Reintentar"
   },
   "notFound": {
@@ -21,6 +23,21 @@
       "city": "Ciudad",
       "track": "Pista de pruebas"
     },
+    "time": "Hora",
+    "times": {
+      "dawn": "Amanecer",
+      "day": "Día",
+      "dusk": "Atardecer",
+      "night": "Noche"
+    },
+    "weather": "Tiempo",
+    "weathers": {
+      "clear": "Despejado",
+      "cloudy": "Nublado",
+      "rain": "Lluvia",
+      "fog": "Niebla",
+      "changing": "Variable"
+    },
     "finish": "Terminar"
   },
   "controls": {
@@ -32,6 +49,8 @@
     "shift": "Bajar / subir marcha",
     "signals": "Intermitente izquierdo / derecho",
     "hazard": "Luces de emergencia",
+    "lights": "Luces / largas",
+    "horn": "Claxon",
     "camera": "Cambiar cámara",
     "sound": "Activar / quitar sonido",
     "tuning": "Ajustes del coche",
@@ -43,6 +62,8 @@
     "tractionControl": "TC",
     "stability": "ESC",
     "handbrake": "P",
+    "lowBeam": "CRUCE",
+    "highBeam": "LARGAS",
     "lateral": "En curva",
     "forward": "Acel. / freno"
   },
@@ -148,6 +169,7 @@
       "stopSign": "No parar en un stop",
       "wrongWay": "Ir por el lado contrario",
       "sidewalk": "Conducir por la acera",
+      "noLights": "Conducir sin luces",
       "crash": "Chocar con otro coche",
       "person": "Atropellar a una persona",
       "flight": "Huir de la policía"

@@ -7,6 +7,8 @@ export const Offense = {
   Sidewalk: "sidewalk",
   Crash: "crash",
   Person: "person",
+  /** Without lights at night, in the rain or in fog */
+  NoLights: "noLights",
   /** Did not stop for the police */
   Flight: "flight",
 } as const;

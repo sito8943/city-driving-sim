@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { LOOP_LEVEL } from "./constants";
 import {
   engineLoop,
+  HORN_NOTES,
+  hornLoop,
   noiseLoop,
+  rainLoop,
   relayClick,
   SIREN_NOTES,
   sirenLoop,
@@ -55,7 +58,9 @@ it("repeats without a click, always with the same strength", () => {
     engineLoop({ rpm: 850, load: 0, sampleRate }),
     engineLoop({ rpm: 5800, load: 1, sampleRate }),
     noiseLoop(sampleRate),
+    rainLoop(sampleRate),
     squealLoop(sampleRate),
+    hornLoop(sampleRate),
   ]) {
     let largest = 0;
     for (let index = 1; index < samples.length; index += 1)
@@ -84,4 +89,11 @@ describe("siren", () => {
     expect(loudness(samples)).toBeCloseTo(LOOP_LEVEL, 3);
     expect(jump(samples, samples.length)).toBeLessThan(0.02);
   });
+});
+
+it("sounds both notes of a horn at once", () => {
+  const samples = hornLoop(sampleRate);
+  const between = noteIn(samples, 460);
+  for (const hertz of HORN_NOTES)
+    expect(noteIn(samples, hertz)).toBeGreaterThan(between * 10);
 });

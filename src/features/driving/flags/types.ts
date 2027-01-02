@@ -16,12 +16,20 @@ export type CarFeatures = VehicleFeatures &
     mirrors: boolean;
     /** Turn signals and hazard lights */
     turnSignals: boolean;
+    /** Horn of the car, and of other drivers */
+    horn: boolean;
     /** Other cars in the city */
     traffic: boolean;
     /** Police cars that go after who breaks the rules */
     police: boolean;
     /** People on the sidewalks */
     pedestrians: boolean;
+    /** Rain, fog and clouds. Off: always clear and dry */
+    weather: boolean;
+    /** The clock goes on, from day to night. Off: always midday */
+    dayNight: boolean;
+    /** Headlights go on and off by themselves */
+    autoLights: boolean;
     /** Everything that is heard */
     sound: boolean;
   };

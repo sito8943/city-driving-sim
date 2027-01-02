@@ -204,3 +204,21 @@ export const WALKER = {
   /** Braking that people expect from a driver (m/s2) */
   trust: 2.5,
 } as const;
+
+/** How drivers use the horn */
+export const HORN = {
+  /** At who does not go, and in a scare (s) */
+  short: 0.35,
+  long: 0.9,
+  /** Silence after it (s) */
+  rest: 2,
+  /** Only at who is this close in front (m), and both almost stopped (m/s) */
+  reach: 7,
+  still: 0.5,
+  /** Nobody is scared at walking speed (m/s) */
+  scareSpeed: 5,
+  /** Somebody else stands right in front of who blocks the road (m) */
+  queue: 11,
+  /** Drivers in front hear the player this far away (m) */
+  heard: 20,
+} as const;

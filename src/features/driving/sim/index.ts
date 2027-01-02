@@ -27,9 +27,19 @@ export type { DriveSummary, PoliceReport } from "./police";
 export { fineFor, LICENCE_POINTS, Offense } from "./rules";
 export type { Deed, Fine } from "./rules";
 export { CAR_COLORS, DriverLevel, POLICE_COLOR } from "./traffic";
-export type { DriverLevels, TrafficCar, Walker } from "./traffic";
+export type { DriverLevels, RoadUser, TrafficCar, Walker } from "./traffic";
 export { TurnSignal } from "./turnSignals";
 export type { LitSides } from "./turnSignals";
+export { Beam } from "./headlights";
+export {
+  heightOf,
+  hourOf,
+  timeAt,
+  DayTime,
+  WeatherChoice,
+  WeatherKind,
+} from "./weather";
+export type { Weather, WeatherOptions } from "./weather";
 export { GearboxMode } from "./powertrain";
 export {
   clamp,

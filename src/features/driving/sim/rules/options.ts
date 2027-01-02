@@ -11,6 +11,8 @@ export const RULE_OPTIONS = {
   wrongWayTime: number(4, 0.5, 30),
   /** With the car on the sidewalk (s) */
   sidewalkTime: number(0.7, 0, 10),
+  /** Without lights when they are needed (s) */
+  lightsTime: number(12, 0, 120),
   /** Slower than this is a full stop (km/h) */
   stopSpeed: number(3, 0, 15),
 } as const;

@@ -11,7 +11,7 @@ export class DriveRecorder {
    * @param entry - values to keep
    */
   add(
-    type: "config" | "end" | "flags" | "key" | "state",
+    type: "config" | "end" | "flags" | "key" | "sky" | "state",
     entry: Record<string, unknown>,
   ): void {
     const t = (Date.now() - this.started) / 1000;
