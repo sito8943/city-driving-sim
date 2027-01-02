@@ -50,6 +50,7 @@
     "signals": "Turn signal left / right",
     "hazard": "Hazard lights",
     "lights": "Lights / high beam",
+    "horn": "Horn",
     "camera": "Change camera",
     "sound": "Sound on / off",
     "tuning": "Car setup",

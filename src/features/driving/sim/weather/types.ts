@@ -12,7 +12,7 @@ export const WeatherChoice = { ...WeatherKind, Changing: "changing" } as const;
 
 export type WeatherChoice = (typeof WeatherChoice)[keyof typeof WeatherChoice];
 
-/** When a drive begins. The clock goes on from there */
+/** Parts of the day. The clock goes through all of them */
 export const DayTime = {
   Dawn: "dawn",
   Day: "day",

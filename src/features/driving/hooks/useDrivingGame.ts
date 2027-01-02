@@ -30,6 +30,8 @@ type Options = {
   sound: boolean;
   sky: Sky;
   onPause: () => void;
+  /** Told the hour of the day when the game stops */
+  onHour: (hour: number) => void;
   onToggleTuning: () => void;
   onToggleSound: () => void;
 };
@@ -51,6 +53,7 @@ export const useDrivingGame = ({
   sound,
   sky,
   onPause,
+  onHour,
   onToggleTuning,
   onToggleSound,
 }: Options): {
@@ -65,13 +68,21 @@ export const useDrivingGame = ({
     setup,
     config,
     onPause,
+    onHour,
     onToggleTuning,
     onToggleSound,
   });
 
   useEffect(() => {
-    latest.current = { setup, config, onPause, onToggleTuning, onToggleSound };
-  }, [setup, config, onPause, onToggleTuning, onToggleSound]);
+    latest.current = {
+      setup,
+      config,
+      onPause,
+      onHour,
+      onToggleTuning,
+      onToggleSound,
+    };
+  }, [setup, config, onPause, onHour, onToggleTuning, onToggleSound]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -115,8 +126,13 @@ export const useDrivingGame = ({
   useEffect(() => game?.applySetup(setup), [game, setup]);
   useEffect(() => game?.configure(config), [game, config]);
   useEffect(() => game?.applyFlags(flags), [game, flags]);
-  useEffect(() => game?.setPaused(paused), [game, paused]);
   useEffect(() => game?.setSky(sky), [game, sky]);
+  useEffect(() => {
+    if (!game) return;
+    game.setPaused(paused);
+    // The clock went on while driving
+    if (paused) latest.current.onHour(game.hour);
+  }, [game, paused]);
   useEffect(() => game?.setSound(sound), [game, sound]);
 
   return { game, status, problems };

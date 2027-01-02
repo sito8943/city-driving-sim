@@ -2,8 +2,11 @@ import { number, stockOf, type OptionValues } from "@/shared/lib/options";
 
 /** Day, night, rain and fog */
 export const WEATHER_OPTIONS = {
-  /** Game time compared with real time: 10 = a day in 2.4 hours. 0 stops it */
-  clockSpeed: number(10, 0, 2000),
+  /**
+   * Real minutes that a whole day and night last. 24: each second is a minute
+   * of the game. 1440: as in real life. 0 stops the clock
+   */
+  dayMinutes: number(24, 0, 1440),
   /** Hour when each time of day begins */
   dawnHour: number(8.4, 0, 24),
   dayHour: number(13, 0, 24),
@@ -16,6 +19,13 @@ export const WEATHER_OPTIONS = {
   sunDirection: number(-125, -360, 360),
   /** Night is complete with the sun this far under the horizon (degrees) */
   twilight: number(9, 1, 30),
+  /** Which clouds: another number is another sky, always the same one */
+  cloudSeed: number(7, 0, 1_000_000),
+  /** Wind up there (m/s), and where it blows to, seen from above (degrees) */
+  cloudWind: number(14, 0, 300),
+  cloudDirection: number(35, -360, 360),
+  /** How fast their shape changes: 0 = never */
+  cloudChange: number(0.12, 0, 10),
   /** Changing weather: minutes between two, and seconds to go over */
   changeTime: number(6, 0.2, 240),
   turnTime: number(40, 1, 600),

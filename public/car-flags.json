@@ -10,6 +10,7 @@
     "signAlert": true,
     "mirrors": true,
     "turnSignals": true,
+    "horn": true,
     "traffic": true,
     "police": true,
     "pedestrians": true,

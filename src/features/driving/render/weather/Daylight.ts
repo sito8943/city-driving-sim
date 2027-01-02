@@ -12,21 +12,21 @@ import {
   MathUtils,
   Mesh,
   MeshBasicMaterial,
-  PMREMGenerator,
   Points,
   PointsMaterial,
-  Scene,
+  type Scene,
   SphereGeometry,
+  Vector2,
   Vector3,
   type Material,
   type WebGLRenderer,
-  type WebGLRenderTarget,
 } from "three";
 import { Sky } from "three/examples/jsm/objects/Sky.js";
 
 import { heightOf, seededRandom, type Weather } from "@/features/driving/sim";
 
 import type { GraphicsOptions } from "../options";
+import { SkyReflection } from "./SkyReflection";
 
 const { lerp, smoothstep } = MathUtils;
 
@@ -52,7 +52,34 @@ const AIR = {
 const ABOVE = { day: new Color(0xcfe2f5), night: new Color(0x7f97c8) };
 
 /** The sky is painted again when it is this different */
-const REPAINT = { turn: MathUtils.degToRad(1.5), change: 0.06 } as const;
+const REPAINT = { turn: MathUtils.degToRad(4), change: 0.06 } as const;
+
+/** Height of the clouds that the wind carries (m) */
+const CLOUD_HEIGHT = 1600;
+
+/** What the sky asks the time for, and where the clouds are instead */
+const CLOUD_CODE = [
+  ["vec2 driftUV = vec2( time * cloudSpeed );", "vec2 driftUV = cloudPlace;"],
+  ["float evolve = time * cloudSpeed * 200.0;", "float evolve = cloudShape;"],
+  [
+    "uniform float cloudSpeed;",
+    "uniform vec2 cloudPlace;\nuniform float cloudShape;",
+  ],
+] as const;
+
+/** Sky whose clouds the simulation moves, with wind from any side */
+const createSky = (): Sky => {
+  const sky = new Sky();
+  const { material } = sky;
+  for (const [from, to] of CLOUD_CODE) {
+    if (!material.fragmentShader.includes(from))
+      throw new Error(`The sky of three.js has changed: no "${from}"`);
+    material.fragmentShader = material.fragmentShader.replace(from, to);
+  }
+  material.uniforms.cloudPlace = { value: new Vector2() };
+  material.uniforms.cloudShape = { value: 0 };
+  return sky;
+};
 
 /** Behind everything, however near a camera stops seeing: as `Sky` does */
 const putLast = (material: Material): void => {
@@ -106,7 +133,7 @@ export class Daylight {
   /** Color of the air, for what shines through it */
   readonly air = new Color();
   exposure = 1;
-  private readonly sky = new Sky();
+  private readonly sky = createSky();
   private readonly stars = createStars();
   private readonly moon = new Mesh(
     new CircleGeometry(8, 32),
@@ -130,15 +157,12 @@ export class Daylight {
     }),
   );
   private readonly scene: Scene;
-  private readonly skyScene = new Scene();
-  private readonly generator: PMREMGenerator;
-  /** The sky as a light, and as a reflection in the car paint */
-  private reflections: WebGLRenderTarget | undefined;
+  private readonly reflection: SkyReflection;
   private painted: { sun: Vector3; look: readonly number[] } | undefined;
 
   constructor(renderer: WebGLRenderer, scene: Scene) {
     this.scene = scene;
-    this.generator = new PMREMGenerator(renderer);
+    this.reflection = new SkyReflection(renderer);
     const { sky, moon, veil, stars } = this;
     sky.scale.setScalar(1400);
     sky.renderOrder = ORDER.sky;
@@ -206,20 +230,25 @@ export class Daylight {
   }
 
   dispose(): void {
-    this.reflections?.dispose();
-    this.generator.dispose();
+    this.reflection.dispose();
     this.sky.dispose();
     this.sun.dispose();
   }
 
   private paint(
-    { sun, dark, air }: Weather,
+    { sun, dark, air, clouds }: Weather,
     { overcast, light }: { overcast: number; light: number },
   ): void {
     const { uniforms } = this.sky.material;
     uniforms.sunPosition.value.copy(sun);
     uniforms.cloudCoverage.value = air.clouds;
     uniforms.cloudDensity.value = lerp(0.4, 0.75, overcast);
+    // Against the wind: it says which part of the sky is over the camera
+    const { cloudScale, cloudElevation, cloudPlace, cloudShape } = uniforms;
+    const size =
+      cloudScale.value / lerp(1, 0.1, cloudElevation.value) / CLOUD_HEIGHT;
+    cloudPlace.value.set(-clouds.x * size, -clouds.z * size);
+    cloudShape.value = clouds.shape;
     const hidden = Math.max(
       air.fog,
       air.rain * 0.85,
@@ -243,15 +272,13 @@ export class Daylight {
       look.every(
         (part, index) => Math.abs(part - painted.look[index]) < REPAINT.change,
       );
-    if (same) return;
+    if (same) {
+      this.reflection.finish();
+      return;
+    }
     this.painted = { sun: sun.clone(), look };
     // The same sky lights the scene and shows up in the car paint
-    const { sky, veil, dome } = this;
-    const before = this.reflections;
-    this.skyScene.add(sky, veil);
-    this.reflections = this.generator.fromScene(this.skyScene, 0, 1, 2000);
-    dome.add(sky, veil);
-    this.scene.environment = this.reflections.texture;
-    before?.dispose();
+    this.reflection.take([this.sky, this.veil]);
+    this.scene.environment = this.reflection.texture ?? null;
   }
 }

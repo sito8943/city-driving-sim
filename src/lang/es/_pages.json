@@ -50,6 +50,7 @@
     "signals": "Intermitente izquierdo / derecho",
     "hazard": "Luces de emergencia",
     "lights": "Luces / largas",
+    "horn": "Claxon",
     "camera": "Cambiar cámara",
     "sound": "Activar / quitar sonido",
     "tuning": "Ajustes del coche",

@@ -11,6 +11,7 @@ export const KEYS: Partial<Record<string, KeyBinding>> = {
   KeyD: { hold: "right" },
   ArrowRight: { hold: "right" },
   Space: { hold: "handbrake" },
+  KeyG: { hold: "horn" },
   KeyE: { command: DriverCommand.ShiftUp },
   KeyQ: { command: DriverCommand.ShiftDown },
   KeyR: { command: DriverCommand.Reset },
@@ -30,6 +31,8 @@ export const PAD_BUTTONS = {
   throttle: 7,
   brake: 6,
   handbrake: 0,
+  /** Press of the left stick */
+  horn: 10,
   commands: [
     [5, DriverCommand.ShiftUp],
     [4, DriverCommand.ShiftDown],
@@ -54,6 +57,7 @@ export const CONTROL_HINTS = [
   ["signals", "Z / X"],
   ["hazard", "H"],
   ["lights", "L / K"],
+  ["horn", "G"],
   ["camera", "C"],
   ["sound", "M"],
   ["tuning", "T"],

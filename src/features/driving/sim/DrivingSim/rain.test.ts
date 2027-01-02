@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { DayTime, WeatherChoice } from "@/features/driving/sim";
+import { STOCK_SIM, WeatherChoice } from "@/features/driving/sim";
 import { createTrafficSim, PARKED } from "@/test/citySim";
 import {
   createSim,
@@ -16,7 +16,7 @@ beforeAll(initPhysics);
 describe("in the rain", () => {
   it("needs half as much road again to stop from 100 km/h", () => {
     const sim = createSim();
-    sim.setSky(WeatherChoice.Rain, DayTime.Day);
+    sim.setSky(WeatherChoice.Rain, STOCK_SIM.weather.dayHour);
     driveUntil(sim, pedals({ throttle: 1 }), () => speedKmh(sim) >= 100);
     const start = sim.carPose.position.z;
     driveUntil(sim, pedals({ brake: 1 }), () => speedKmh(sim) < 0.5);
@@ -29,7 +29,7 @@ describe("in the rain", () => {
   it("turns lamps on by itself, and traffic goes slower without hits", () => {
     const meters = (weather: WeatherChoice) => {
       const { sim, traffic } = createTrafficSim(40);
-      sim.setSky(weather, DayTime.Day);
+      sim.setSky(weather, STOCK_SIM.weather.dayHour);
       let sum = 0;
       for (let step = 0; step < 50 * 120; step += 1) {
         sim.step(PARKED);

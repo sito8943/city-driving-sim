@@ -11,6 +11,7 @@ import { WHEEL_RADIUS } from "@/features/driving/sim/vehicle";
 import { BRAKE_LIGHT, CAR, PULL_OVER } from "./constants";
 import type { Driver } from "./Driver";
 import type { TrafficOptions } from "./options";
+import { Horn } from "./Horn";
 import { LaneChange } from "./LaneChange";
 import type { RoadPoint, Spot } from "./Path";
 import { Sway } from "./Sway";
@@ -77,6 +78,7 @@ export class TrafficCar implements RoadUser {
   pulled = false;
   /** To the right of its lane, out of the way (m) */
   aside = 0;
+  readonly horn = new Horn();
   /** Seconds since it was hit, or undefined while it drives */
   loose: number | undefined;
 
@@ -239,6 +241,7 @@ export class TrafficCar implements RoadUser {
     this.pulled = false;
     this.aside = 0;
     this.driver.forget();
+    this.horn.forget();
     this.attach();
     this.aim();
     this.body.setTranslation({ x: this.x, y: this.y, z: this.z }, true);

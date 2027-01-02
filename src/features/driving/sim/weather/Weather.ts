@@ -4,14 +4,9 @@ import { seededRandom } from "@/features/driving/sim/random";
 import { SurfaceKind } from "@/features/driving/sim/surface";
 
 import { STOCK_WEATHER, type WeatherOptions } from "./options";
+import { cloudsAt, type Clouds } from "./clouds";
 import { heightOf, sunAt } from "./sun";
-import {
-  DayTime,
-  WeatherChoice,
-  WeatherKind,
-  type Air,
-  type Conditions,
-} from "./types";
+import { WeatherChoice, WeatherKind, type Air, type Conditions } from "./types";
 
 const HOURS = 24;
 
@@ -70,8 +65,11 @@ export class Weather {
   readonly conditions: Conditions = { speed: 1, headway: 1, grip: 1 };
   /** Direction of the sun, unit vector */
   readonly sun = new Vector3();
+  readonly clouds: Clouds = { x: 0, z: 0, shape: 0 };
   private readonly options: Readonly<WeatherOptions>;
-  private choice: WeatherChoice = WeatherChoice.Clear;
+  private asked: WeatherChoice = WeatherChoice.Clear;
+  /** Age of the clouds (s) */
+  private cloudTime = 0;
   private kind: WeatherKind = WeatherKind.Clear;
   private sinceChange = 0;
   private readonly random = seededRandom(77);
@@ -80,7 +78,12 @@ export class Weather {
   constructor(options: Readonly<WeatherOptions> = STOCK_WEATHER) {
     this.options = options;
     this.hour = options.dayHour;
-    this.step(0);
+    this.setHour(options.dayHour);
+  }
+
+  /** What was asked for the last time */
+  get choice(): WeatherChoice {
+    return this.asked;
   }
 
   /** What the weather is, or what it turns into */
@@ -90,7 +93,7 @@ export class Weather {
 
   /** @param choice - comes at once, with the road as wet as it should be */
   setWeather(choice: WeatherChoice): void {
-    this.choice = choice;
+    this.asked = choice;
     this.sinceChange = 0;
     this.kind = choice === WeatherChoice.Changing ? WeatherKind.Clear : choice;
     Object.assign(this.air, AIR[this.now]);
@@ -98,9 +101,10 @@ export class Weather {
     this.step(0);
   }
 
-  /** @param time - the clock goes on from there */
-  setTime(time: DayTime): void {
-    this.hour = this.options[`${time}Hour`];
+  /** @param hour - the clock goes on from there, with the clouds of that hour */
+  setHour(hour: number): void {
+    this.hour = MathUtils.euclideanModulo(hour, HOURS);
+    this.cloudTime = (this.hour / HOURS) * this.options.dayMinutes * 60;
     this.step(0);
   }
 
@@ -126,10 +130,12 @@ export class Weather {
   /** @param seconds - of real time */
   step(seconds: number): void {
     const { options, air, conditions } = this;
-    if (this.clockOn)
-      this.hour =
-        (this.hour + (seconds * options.clockSpeed) / 3600 + HOURS) % HOURS;
-    else this.hour = options.dayHour;
+    const { dayMinutes } = options;
+    if (!this.clockOn) this.hour = options.dayHour;
+    else if (dayMinutes > 0)
+      this.hour = (this.hour + (seconds * HOURS) / (dayMinutes * 60)) % HOURS;
+    this.cloudTime += seconds;
+    cloudsAt(this.cloudTime, options, this.clouds);
 
     this.change(seconds);
     const wanted = AIR[this.now];
@@ -162,7 +168,7 @@ export class Weather {
   }
 
   private change(seconds: number): void {
-    if (this.choice !== WeatherChoice.Changing) return;
+    if (this.asked !== WeatherChoice.Changing) return;
     this.sinceChange += seconds;
     if (this.sinceChange < this.options.changeTime * 60) return;
     this.sinceChange = 0;

@@ -52,6 +52,7 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 - `sim/traffic/levels.ts` has the habits of each level. Traffic code asks `car.driver`, never `TRAFFIC_OPTIONS`, for anything a level can change.
 - `HumanError` moves a car off its line by the road driven, never by time: a car that stands still must not slide sideways.
 - Whoever is inside a junction must hold its way (`car.holding`), or others drive into it.
+- `Traffic.hasReason` says if somebody may stand where it does. A new reason to stop (bus stop, loading) goes there, or others honk at it.
 - Tests about obeying rules use normal drivers only (`withTraffic` default).
 
 ## Rules and police
@@ -72,6 +73,8 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 ## Weather and night
 
 - `sim/weather` decides everything (clock, sun, rain, water on the road, darkness) and `render/weather` only shows it. Traffic reads `conditions`, and tires get their grip from `Weather.gripOn`.
+- The sky has no clock of its own: sun and clouds are functions of `Weather` (`sunAt`, `cloudsAt`) and of options, so the same hour is always the same sky. Never use real time or `Math.random` there.
+- Jumps of the clock go through `setHour`. The sky for reflections is painted again only when it has changed enough, in two frames (`SkyReflection`): it is slow.
 - Street lamps and lamps of other cars are not real lights: hundreds would be too slow. `WorldLook` adds them, and the water, to the shader of every material. Call `look.apply` for everything new in the scene, or it stays dark and dry. Something that shines at night uses `glowsAtNight`.
 - The only real lamp is `BeamLight`, always in the scene: lights that come and go make every shader compile again.
 

@@ -16,6 +16,8 @@ export type CarFeatures = VehicleFeatures &
     mirrors: boolean;
     /** Turn signals and hazard lights */
     turnSignals: boolean;
+    /** Horn of the car, and of other drivers */
+    horn: boolean;
     /** Other cars in the city */
     traffic: boolean;
     /** Police cars that go after who breaks the rules */

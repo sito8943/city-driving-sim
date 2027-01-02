@@ -35,3 +35,6 @@ export const OPEN_AIR = 18000;
 /** Engine speed of other cars: turns per minute for each m/s, per gear */
 export const TRAFFIC_GEARS = [360, 220, 150, 110] as const;
 export const TRAFFIC_RPM = { idle: 850, shift: 2400 } as const;
+
+/** Horns: others heard at once, volume of the own one, and how it starts (s) */
+export const HORNS = { voices: 3, own: 0.42, follow: 0.012 } as const;

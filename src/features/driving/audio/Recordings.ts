@@ -1,6 +1,7 @@
 import { CLICKS, ENGINE_SPEEDS } from "./constants";
 import {
   engineLoop,
+  hornLoop,
   noiseLoop,
   rainLoop,
   relayClick,
@@ -37,5 +38,6 @@ export class Recordings {
   readonly clickOn = record(relayClick(SAMPLE_RATE, CLICKS.on));
   readonly clickOff = record(relayClick(SAMPLE_RATE, CLICKS.off));
   readonly siren = record(sirenLoop(SAMPLE_RATE));
+  readonly horn = record(hornLoop(SAMPLE_RATE));
   readonly thud = record(thud(SAMPLE_RATE));
 }

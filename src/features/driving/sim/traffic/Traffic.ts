@@ -21,6 +21,7 @@ import {
   CROSSING_SPACE,
   FOOT_TIME,
   GAP_DETAIL,
+  HORN,
   LANE_CHANGE,
   LAST_CHANCE,
   LEVEL,
@@ -62,7 +63,13 @@ export type TrafficRules = Readonly<DriverLevels> & {
 };
 
 /** What a driver has to keep away from, and how fast it gets away */
-type Obstacle = { gap: number; speed: number; person?: boolean };
+type Obstacle = {
+  gap: number;
+  speed: number;
+  person?: boolean;
+  /** Who drives it */
+  user?: RoadUser;
+};
 
 /** A car seen from above is three circles in a row */
 const CIRCLES = [-1.4, 0, 1.4];
@@ -104,6 +111,10 @@ export class Traffic {
   private steps = 0;
   private enabled = true;
   private hits: Hit[] = [];
+  /** The player honks now */
+  playerHonks = false;
+  /** Other drivers use their horn */
+  hornsEnabled = true;
   /** People on the streets, or nobody */
   peopleEnabled = true;
 
@@ -419,7 +430,9 @@ export class Traffic {
     const right = this.canPark(car)
       ? Math.min(calmly, -PULL_OVER.brake)
       : calmly;
+    this.listen(car, obstacle);
     car.wanted = car.driver.decide(right, car.speed < 0.01, seconds);
+    this.useHorn(car, obstacle, seconds);
     if (car.duty) this.pursue(car, car.duty);
     if (car.leg.kind !== "strip") {
       if (!car.pulled) this.overtake(car, obstacle, seconds);
@@ -833,7 +846,8 @@ export class Traffic {
       // Side by side, braking would only make both wait for each other
       if (ahead < CAR.halfLength) continue;
       const gap = Math.max(0.1, ahead - CAR.halfLength * 2);
-      if (!found || gap < found.gap) found = { gap, speed: other.speed };
+      if (!found || gap < found.gap)
+        found = { gap, speed: other.speed, user: other };
     }
     return found;
   }
@@ -882,6 +896,7 @@ export class Traffic {
         return {
           gap: gapTo(ahead, (place) => meets(user, place)),
           speed: Math.max(0, speed),
+          user,
         };
       }
       const person = walkers.find((walker) => steps(walker, spot));
@@ -895,10 +910,86 @@ export class Traffic {
     return undefined;
   }
 
+  /** Somebody behind honks: whoever dreams at a free road goes */
+  private listen(car: TrafficCar, obstacle: Obstacle | undefined): void {
+    const { user } = obstacle ?? {};
+    if (car.horn.on && user instanceof TrafficCar) user.driver.hearHorn();
+    if (!this.playerHonks) return;
+    const { player } = this;
+    const [x, z] = [car.x - player.x, car.z - player.z];
+    const along = x * player.heading.x + z * player.heading.z;
+    const aside = Math.abs(x * player.heading.z - z * player.heading.x);
+    if (along > 0 && along < HORN.heard && aside < CAR.halfWidth * 2)
+      car.driver.hearHorn();
+  }
+
+  /** Honks at who scares it, or does not go. The police have a siren */
+  private useHorn(
+    car: TrafficCar,
+    obstacle: Obstacle | undefined,
+    seconds: number,
+  ): void {
+    const { horn, speed, driver } = car;
+    if (!this.hornsEnabled || car.police || car.pulled) {
+      horn.forget();
+      return;
+    }
+    const user = obstacle?.user;
+    const closing = obstacle ? Math.max(0, speed - obstacle.speed) : 0;
+    horn.step(
+      {
+        blocked:
+          user !== undefined &&
+          speed < HORN.still &&
+          Math.hypot(user.velocity.x, user.velocity.z) < HORN.still &&
+          (obstacle?.gap ?? Infinity) < HORN.reach &&
+          !this.hasReason(car, user),
+        scared:
+          user !== undefined &&
+          speed > HORN.scareSpeed &&
+          brakingFor(closing, obstacle?.gap ?? Infinity) >
+            this.rules.traffic.scare,
+      },
+      driver.patience,
+      seconds,
+    );
+  }
+
+  /** @returns whether anybody would stand still where that one does */
+  private hasReason(car: TrafficCar, user: RoadUser): boolean {
+    if (user instanceof TrafficCar)
+      return user.loose === undefined && !user.driver.hesitates;
+    const { leg, toEnd } = car;
+    if (this.cars.some(({ duty }) => duty === user)) return true;
+    const isQueue = this.cars.some((other) => {
+      const [x, z] = [other.x - user.x, other.z - user.z];
+      const along = x * user.heading.x + z * user.heading.z;
+      const aside = Math.abs(x * user.heading.z - z * user.heading.x);
+      return (
+        other !== car &&
+        along > 0 &&
+        along < HORN.queue &&
+        aside < CAR.halfWidth * 2 &&
+        other.speed < HORN.still * 2
+      );
+    });
+    if (isQueue) return true;
+    if (leg.kind === "strip")
+      return this.redLineAfter(leg, toEnd) !== undefined;
+    if (leg.kind === "way") return false;
+    const light = this.city.lightFor(leg.approach);
+    if (light && light !== LightColor.Green) return true;
+    const { end } = leg.crossings;
+    return (
+      this.peopleEnabled && end !== undefined && this.people.blocks(end, user)
+    );
+  }
+
   /** After a hit: goes on if it can, or leaves once the player is away */
   private recover(car: TrafficCar): void {
     const { loose = 0 } = car;
     const { crashCalm, crashLeave, crashDistance } = this.rules.traffic;
+    car.horn.forget();
     if (loose > crashCalm && car.canGoOn()) car.attach();
     else if (loose > crashLeave && apart(car, this.player) > crashDistance)
       if (car.leg.kind === "strip") this.population.toHighway(car, this.player);

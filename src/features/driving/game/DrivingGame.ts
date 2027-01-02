@@ -107,11 +107,16 @@ export class DrivingGame {
 
   readonly getTelemetry = (): Telemetry => this.telemetry;
 
-  /** What the player chose. The clock starts again from there */
-  setSky({ weather, time }: Sky): void {
-    this.sim.setSky(weather, time);
+  /** Hour of the day now, 0 to 24 */
+  get hour(): number {
+    return this.sim.weather.hour;
+  }
+
+  /** What the player chose. The clock goes on from there */
+  setSky({ weather, hour }: Sky): void {
+    this.sim.setSky(weather, hour);
     this.outdated = true;
-    this.recorder?.add("sky", { weather, time });
+    this.recorder?.add("sky", { weather, hour });
   }
 
   setPaused(paused: boolean): void {
@@ -151,6 +156,7 @@ export class DrivingGame {
     if (traffic) {
       traffic.carsEnabled = flags.features.traffic;
       traffic.peopleEnabled = flags.features.pedestrians;
+      traffic.hornsEnabled = flags.features.horn;
     }
     if (this.sim.police) this.sim.police.enabled = flags.features.police;
     const { weather, headlights } = this.sim;
@@ -254,6 +260,7 @@ export class DrivingGame {
     const input = this.flags.features.reverseOnBrake
       ? this.reverseAssist.apply(pressed, this.sim.vehicle)
       : pressed;
+    this.sim.horn = this.input.horn && this.flags.features.horn;
     if (!this.paused) this.sim.advance(elapsed, input);
     this.draw(input, elapsed);
     const { camera, inside } = this.renderer.chaseCamera;

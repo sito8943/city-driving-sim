@@ -1,8 +1,9 @@
 import type { TrafficCar } from "@/features/driving/sim";
 
+import { bearingOf } from "./bearing";
 import { TRAFFIC_FOLLOW } from "./constants";
 import { EngineVoice } from "./EngineVoice";
-import { distanceVolume, doppler, roadVolume, trafficRpm } from "./levels";
+import { distanceVolume, roadVolume, trafficRpm } from "./levels";
 import type { Recordings } from "./Recordings";
 import type { SoundFrame } from "./types";
 import { Voice } from "./Voice";
@@ -33,36 +34,26 @@ export class TrafficSound {
     this.output = output;
   }
 
-  update({ sim, listener, options }: SoundFrame): void {
-    const { traffic, vehicle } = sim;
+  update(frame: SoundFrame): void {
+    const { sim, options } = frame;
+    const { traffic } = sim;
     const { trafficVoices, trafficDistance } = options;
     this.resize(Math.round(trafficVoices));
-    const distanceTo = ({ x, z }: TrafficCar) =>
-      Math.hypot(
-        x - listener.position.x,
-        listener.position.y,
-        z - listener.position.z,
-      );
     const heard = (traffic?.carsEnabled ? traffic.cars : [])
-      .map((car) => ({ car, distance: distanceTo(car) }))
+      .map((car) => ({ car, distance: bearingOf(car, frame).distance }))
       .filter(({ distance }) => distance < trafficDistance)
       .sort((a, b) => a.distance - b.distance)
       .slice(0, this.seats.length);
     this.assign(heard.map(({ car }) => car));
 
-    const player = vehicle.body.linvel();
     for (const { car, engine, tires, side, tone } of this.seats) {
       if (!car) {
         engine.set(850, 0, 0, 1, TRAFFIC_FOLLOW);
         tires.set(0, 1, TRAFFIC_FOLLOW);
         continue;
       }
-      const distance = distanceTo(car);
-      const x = (car.x - listener.position.x) / distance;
-      const z = (car.z - listener.position.z) / distance;
-      const closing =
-        (player.x - car.velocity.x) * x + (player.z - car.velocity.z) * z;
-      const pitch = doppler(closing);
+      const bearing = bearingOf(car, frame);
+      const { distance, pitch } = bearing;
       const volume =
         distanceVolume(distance, trafficDistance) * options.traffic;
       // A car that was hit stalls
@@ -81,11 +72,7 @@ export class TrafficSound {
         TRAFFIC_FOLLOW,
       );
       const time = this.context.currentTime;
-      side.pan.setTargetAtTime(
-        (x * listener.right.x + z * listener.right.z) * 0.85,
-        time,
-        0.05,
-      );
+      side.pan.setTargetAtTime(bearing.side * 0.85, time, 0.05);
       // Far away, high notes get lost in the air
       tone.frequency.setTargetAtTime(
         5000 / (1 + distance / 15),

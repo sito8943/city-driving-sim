@@ -36,7 +36,6 @@ import {
   saveSetup,
   saveSky,
   saveSound,
-  type Sky,
 } from "@/features/driving/setup";
 import type { CarSetup, DriveSummary, PlaceId } from "@/features/driving/sim";
 
@@ -71,6 +70,12 @@ function DrivePage() {
   const toggleTuning = useCallback(() => setTuning((open) => !open), []);
   const toggleSound = useCallback(() => setSound((on) => !on), []);
   useEffect(() => saveSound(sound), [sound]);
+  const keepHour = useCallback(
+    (hour: number) =>
+      setSky((last) => (last.hour === hour ? last : { ...last, hour })),
+    [],
+  );
+  useEffect(() => saveSky(sky), [sky]);
   const { game, status, problems } = useDrivingGame({
     canvasRef,
     place,
@@ -82,6 +87,7 @@ function DrivePage() {
     sound,
     sky,
     onPause: pause,
+    onHour: keepHour,
     onToggleTuning: toggleTuning,
     onToggleSound: toggleSound,
   });
@@ -94,11 +100,6 @@ function DrivePage() {
   const changePlace = (next: PlaceId) => {
     setPlace(next);
     savePlace(next);
-  };
-
-  const changeSky = (next: Sky) => {
-    setSky(next);
-    saveSky(next);
   };
 
   const actions: Action[] = [
@@ -171,7 +172,8 @@ function DrivePage() {
         place={place}
         onPlaceChange={changePlace}
         sky={sky}
-        onSkyChange={changeSky}
+        onSkyChange={setSky}
+        clock={config.weather}
         onResume={() => {
           setPaused(false);
           setHasDriven(true);

@@ -116,6 +116,17 @@ export const distanceVolume = (distance: number, farthest: number): number =>
 export const sirenVolume = (distance: number, farthest: number): number =>
   (0.55 / (1 + distance / 35)) * (1 - rise(distance, farthest * 0.6, farthest));
 
+/** @returns volume of the horn of another car */
+export const hornVolume = (distance: number, farthest: number): number =>
+  (0.5 / (1 + distance / 18)) * (1 - rise(distance, farthest * 0.5, farthest));
+
+/**
+ * @param index - of the car: each one always sounds the same
+ * @returns pitch of its horn, compared with the recording
+ */
+export const hornPitch = (index: number): number =>
+  0.84 + 0.38 * ((index * 0.618034) % 1);
+
 /**
  * Pitch of something that moves, as in a siren that passes by
  * @param closing - speed it comes closer at (m/s)

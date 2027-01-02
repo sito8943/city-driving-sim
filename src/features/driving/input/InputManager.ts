@@ -23,6 +23,7 @@ export class InputManager {
     handbrake: 0,
     steer: 0,
   };
+  private padHonks = false;
   /** Off while a dialog is open, so its keys do not drive the car */
   enabled = true;
   options: Readonly<ControlOptions> = STOCK_CONTROLS;
@@ -46,6 +47,11 @@ export class InputManager {
     return [...this.held];
   }
 
+  /** Down now, on any device */
+  get horn(): boolean {
+    return this.held.has("horn") || this.padHonks;
+  }
+
   dispose(): void {
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("keyup", this.onKeyUp);
@@ -55,6 +61,7 @@ export class InputManager {
   /** Lets go of every control */
   readonly release = (): void => {
     this.held.clear();
+    this.padHonks = false;
     Object.assign(this.state, {
       throttle: 0,
       brake: 0,
@@ -116,6 +123,8 @@ export class InputManager {
     const pad = navigator
       .getGamepads?.()
       .find((candidate) => candidate?.mapping === "standard");
+    this.padHonks =
+      this.enabled && pad?.buttons[PAD_BUTTONS.horn]?.pressed === true;
     if (!pad || !this.enabled)
       return { throttle: 0, brake: 0, handbrake: 0, steer: 0 };
 

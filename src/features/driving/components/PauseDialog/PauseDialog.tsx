@@ -4,7 +4,14 @@ import { useTranslation } from "react-i18next";
 import { ChoiceGroup } from "@/features/driving/components/ChoiceGroup";
 import { CONTROL_HINTS } from "@/features/driving/input";
 import type { Sky } from "@/features/driving/setup";
-import { DayTime, PlaceId, WeatherChoice } from "@/features/driving/sim";
+import {
+  DayTime,
+  hourOf,
+  PlaceId,
+  timeAt,
+  WeatherChoice,
+  type WeatherOptions,
+} from "@/features/driving/sim";
 import { Language } from "@/lang/constants";
 
 import "./styles.css";
@@ -17,6 +24,8 @@ type PauseDialogProps = {
   onPlaceChange: (place: PlaceId) => void;
   sky: Sky;
   onSkyChange: (sky: Sky) => void;
+  /** Says at what hour each part of the day is */
+  clock: Readonly<WeatherOptions>;
   onResume: () => void;
   /** Ends the drive, and shows how it went */
   onFinish: () => void;
@@ -30,6 +39,7 @@ function PauseDialog({
   onPlaceChange,
   sky,
   onSkyChange,
+  clock,
   onResume,
   onFinish,
 }: PauseDialogProps) {
@@ -55,12 +65,14 @@ function PauseDialog({
         />
         <ChoiceGroup
           label={t("_pages:pause.time")}
-          value={sky.time}
+          value={timeAt(sky.hour, clock)}
           options={Object.values(DayTime).map((value) => ({
             value,
             label: t(`_pages:pause.times.${value}`),
           }))}
-          onChange={(time) => onSkyChange({ ...sky, time })}
+          onChange={(time) =>
+            onSkyChange({ ...sky, hour: hourOf(time, clock) })
+          }
         />
         <ChoiceGroup
           label={t("_pages:pause.weather")}

@@ -5,6 +5,8 @@ import { SurfaceKind } from "@/features/driving/sim/surface";
 import {
   DayTime,
   heightOf,
+  hourOf,
+  timeAt,
   STOCK_WEATHER,
   Weather,
   WeatherChoice,
@@ -27,7 +29,7 @@ describe("Weather", () => {
   it("has the sun highest at noon, and under the horizon at night", () => {
     const at = (time: DayTime) => {
       const weather = new Weather({ ...STOCK_WEATHER, dayHour: 14 });
-      weather.setTime(time);
+      weather.setHour(hourOf(time, { ...STOCK_WEATHER, dayHour: 14 }));
       return { height: heightOf(weather.sun), dark: weather.dark };
     };
     expect(at(DayTime.Day).height).toBeCloseTo(STOCK_WEATHER.sunHeight, 3);
@@ -40,12 +42,58 @@ describe("Weather", () => {
   });
 
   it("moves the clock at the speed of the options", () => {
-    const weather = new Weather({ ...STOCK_WEATHER, clockSpeed: 60 });
+    const options = { ...STOCK_WEATHER, dayMinutes: 48 };
+    const weather = new Weather(options);
+    pass(weather, 120);
+    expect(weather.hour).toBeCloseTo(STOCK_WEATHER.dayHour + 1, 2);
+    options.dayMinutes = 24;
+    pass(weather, 24 * 60);
+    expect(weather.hour).toBeCloseTo(STOCK_WEATHER.dayHour + 1, 2);
+    options.dayMinutes = 0;
     pass(weather, 60);
     expect(weather.hour).toBeCloseTo(STOCK_WEATHER.dayHour + 1, 2);
     weather.clockOn = false;
     pass(weather, 60);
     expect(weather.hour).toBe(STOCK_WEATHER.dayHour);
+  });
+
+  it("goes through dawn, day, dusk and night, in that order", () => {
+    const weather = new Weather();
+    const seen: DayTime[] = [];
+    weather.setHour(hourOf(DayTime.Dawn, STOCK_WEATHER));
+    for (let time = 0; time < STOCK_WEATHER.dayMinutes * 60 - 1; time += 1) {
+      const now = timeAt(weather.hour, STOCK_WEATHER);
+      if (seen.at(-1) !== now) seen.push(now);
+      weather.step(1);
+    }
+    const { Dawn, Day, Dusk, Night } = DayTime;
+    expect(seen).toEqual([Dawn, Day, Dusk, Night, Dawn]);
+    for (const time of Object.values(DayTime))
+      expect(timeAt(hourOf(time, STOCK_WEATHER), STOCK_WEATHER)).toBe(time);
+  });
+
+  it("has the same clouds at the same hour, however it got there", () => {
+    const [driven, chosen] = [new Weather(), new Weather()];
+    pass(driven, 300);
+    chosen.setHour(driven.hour);
+    for (const part of ["x", "z", "shape"] as const)
+      expect(chosen.clouds[part]).toBeCloseTo(driven.clouds[part], 3);
+    const other = new Weather({ ...STOCK_WEATHER, cloudSeed: 8 });
+    other.setHour(driven.hour);
+    expect(other.clouds.x).not.toBeCloseTo(driven.clouds.x, 0);
+  });
+
+  it("carries the clouds with the wind, also when the clock stands still", () => {
+    const weather = new Weather({
+      ...STOCK_WEATHER,
+      cloudWind: 10,
+      cloudDirection: 90,
+    });
+    weather.clockOn = false;
+    const { x, z } = weather.clouds;
+    pass(weather, 60);
+    expect(weather.clouds.x - x).toBeCloseTo(600, 3);
+    expect(weather.clouds.z - z).toBeCloseTo(0, 3);
   });
 
   it("leaves less grip on a wet road, and much less when tires float", () => {

@@ -15,6 +15,7 @@ export const DriverCommand = {
 
 export type DriverCommand = (typeof DriverCommand)[keyof typeof DriverCommand];
 
-export type KeyAction = "throttle" | "brake" | "left" | "right" | "handbrake";
+export type KeyAction =
+  "throttle" | "brake" | "left" | "right" | "handbrake" | "horn";
 
 export type KeyBinding = { hold: KeyAction } | { command: DriverCommand };

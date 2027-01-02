@@ -18,11 +18,7 @@ import {
 import { createSurfaceLookup } from "@/features/driving/sim/surface";
 import { Traffic } from "@/features/driving/sim/traffic";
 import { TurnSignals } from "@/features/driving/sim/turnSignals";
-import {
-  Weather,
-  type DayTime,
-  type WeatherChoice,
-} from "@/features/driving/sim/weather";
+import { Weather, type WeatherChoice } from "@/features/driving/sim/weather";
 import {
   Vehicle,
   type CarSetup,
@@ -38,6 +34,8 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
   readonly signals: TurnSignals;
   readonly headlights = new Headlights();
   readonly weather: Weather;
+  /** The player presses it */
+  horn = false;
   readonly carPose = createPose();
   readonly conePoses: TrackedPose[];
   /** Only in the city */
@@ -120,10 +118,14 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
     this.traffic?.fill();
   }
 
-  /** Comes at once, and not little by little */
-  setSky(weather: WeatherChoice, time: DayTime): void {
-    this.weather.setWeather(weather);
-    this.weather.setTime(time);
+  /**
+   * Comes at once, and not little by little
+   * @param weather - nothing happens to the one that is there already
+   * @param hour - of the day, 0 to 24
+   */
+  setSky(weather: WeatherChoice, hour: number): void {
+    if (weather !== this.weather.choice) this.weather.setWeather(weather);
+    this.weather.setHour(hour);
     this.headlights.follow(this.weather.lampsNeeded);
   }
 
@@ -192,6 +194,7 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
     this.weather.step(STEP);
     this.headlights.follow(this.weather.lampsNeeded);
     this.vehicle.step(STEP, input);
+    if (this.traffic) this.traffic.playerHonks = this.horn;
     this.traffic?.drive(STEP);
     this.world.step();
     this.traffic?.settle();

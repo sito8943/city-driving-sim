@@ -14,6 +14,7 @@ export const STOCK_FLAGS: CarFlags = {
     signAlert: true,
     mirrors: true,
     turnSignals: true,
+    horn: true,
     traffic: true,
     police: true,
     pedestrians: true,

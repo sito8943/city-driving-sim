@@ -21,6 +21,7 @@ Needs Node 22 and a browser with WebGL 2. There are no environment variables.
 | Handbrake           | Space                      | A                      |
 | Gear down / up      | Q / E                      | LB / RB                |
 | Lights / high beam  | L / K                      | D-pad up (lights)      |
+| Horn                | G                          | Left stick, pressed    |
 | Camera              | C                          | Y                      |
 | Sound on / off      | M                          |                        |
 | Back to start       | R                          | View / Select          |
@@ -46,6 +47,7 @@ Edit `public/car-flags.json` while driving and save: the car changes within a se
 | `reverseOnBrake`                      | The brake reverses an automatic once stopped              |
 | `mirrors`                             | Live mirrors in the driver's seat view                    |
 | `turnSignals`                         | Turn signals and hazard lights                            |
+| `horn`                                | Your horn, and those of other drivers                     |
 | `traffic`, `pedestrians`              | Other cars, and people on the sidewalks                   |
 | `police`                              | Police cars that go after who breaks the rules            |
 | `weather`                             | Rain, fog and clouds. Off: always clear and dry           |
@@ -58,26 +60,26 @@ Wrong names or values are ignored and listed in the browser console.
 
 ### Everything else: `game-config.json`
 
-`public/game-config.json` holds the 248 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
+`public/game-config.json` holds the 259 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
 
-| Section                                     | What it controls                                                                | Example                    |
-| ------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------- |
-| `graphics`                                  | Sharpness, draw distances, shadows, lights, fog                                 | `"peopleDistance": 100`    |
-| `camera`                                    | Distance, height and opening of the views                                       | `"distance": 7`            |
-| `controls`                                  | Pedal speed, gamepad stick                                                      | `"stickDeadzone": 0.15`    |
-| `dashboard`                                 | Refresh rate, speed tolerance                                                   | `"speedTolerance": 5`      |
-| `sound`                                     | Volume of each thing, how closed the cabin is                                   | `"engine": 0.6`            |
-| `car`                                       | Weight, springs, tires, brakes, engine, gears                                   | `"mass": 1800`             |
-| `surfaces`                                  | Grip and drag of asphalt, kerb, sidewalk and grass                              | `"asphaltGrip": 0.6` (wet) |
-| `turnSignals`                               | Blink speed, when they cancel                                                   | `"blinkTime": 0.4`         |
-| `trafficLights`                             | Seconds of green, amber and all red                                             | `"green": 8`               |
-| `traffic`                                   | How many cars, and how people drive them                                        | `"cars": 80`               |
-| `highway`                                   | Cars on the highway, where they appear, how many take an exit                   | `"cars": 60`               |
-| `rookies`, `normals`, `skilled`, `reckless` | How many drivers of each level (`share`), and how they drive                    | `"share": 5`               |
-| `pedestrians`                               | How many people, and how they walk                                              | `"people": 200`            |
-| `rules`                                     | When something counts as breaking a rule                                        | `"speedMargin": 3`         |
-| `weather`                                   | Speed of the clock, path of the sun, grip on a wet road, how careful others are | `"clockSpeed": 60`         |
-| `police`                                    | How many police cars, how far they see, how long they search                    | `"cars": 12`               |
+| Section                                     | What it controls                                                                     | Example                    |
+| ------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------- |
+| `graphics`                                  | Sharpness, draw distances, shadows, lights, fog                                      | `"peopleDistance": 100`    |
+| `camera`                                    | Distance, height and opening of the views                                            | `"distance": 7`            |
+| `controls`                                  | Pedal speed, gamepad stick                                                           | `"stickDeadzone": 0.15`    |
+| `dashboard`                                 | Refresh rate, speed tolerance                                                        | `"speedTolerance": 5`      |
+| `sound`                                     | Volume of each thing, how closed the cabin is                                        | `"engine": 0.6`            |
+| `car`                                       | Weight, springs, tires, brakes, engine, gears                                        | `"mass": 1800`             |
+| `surfaces`                                  | Grip and drag of asphalt, kerb, sidewalk and grass                                   | `"asphaltGrip": 0.6` (wet) |
+| `turnSignals`                               | Blink speed, when they cancel                                                        | `"blinkTime": 0.4`         |
+| `trafficLights`                             | Seconds of green, amber and all red                                                  | `"green": 8`               |
+| `traffic`                                   | How many cars, and how people drive them                                             | `"cars": 80`               |
+| `highway`                                   | Cars on the highway, where they appear, how many take an exit                        | `"cars": 60`               |
+| `rookies`, `normals`, `skilled`, `reckless` | How many drivers of each level (`share`), and how they drive                         | `"share": 5`               |
+| `pedestrians`                               | How many people, and how they walk                                                   | `"people": 200`            |
+| `rules`                                     | When something counts as breaking a rule                                             | `"speedMargin": 3`         |
+| `weather`                                   | Length of a day, path of the sun, clouds, grip on a wet road, how careful others are | `"dayMinutes": 48`         |
+| `police`                                    | How many police cars, how far they see, how long they search                         | `"cars": 12`               |
 
 Units, ranges and the meaning of every number are in the `options.ts` file of each part. Numbers out of range are moved to the closest limit.
 
@@ -93,6 +95,10 @@ The picture loses sharpness on its own when a device cannot reach `targetFps`, a
 | `reckless` | 35% over the limit, close behind you, goes on at amber, rolls over stop signs, seldom signals, cuts in, cuts corners                                 |
 
 `share` says how many there are of each, compared with the others. For a city of bad drivers, set it to 0 in all but `reckless`. `wander` and `turnWide` are in meters: how far they stray in the lane, and how wide they turn (negative cuts the corner). Most other numbers multiply the same number of `traffic`.
+
+### Horns
+
+Other drivers honk when you make them brake hard, or when you block the road for no reason. Nobody honks at a red light, in a queue, at a crossing with people, or during a police stop. `patience` of each level says how many seconds they wait: 1.5 for reckless drivers, 9 for rookies. Your horn wakes up drivers in front of you who have not noticed that they can go.
 
 ## Rules and police
 
@@ -130,7 +136,18 @@ The dashboard and the report give each speed a name. They are a scale for every 
 
 ## Weather and night
 
-Choose the time and the weather in the pause menu. They change at once, and the choice is remembered. The clock goes on from there, ten times faster than a real one (`clockSpeed`).
+Day and night follow each other. A whole day lasts 24 minutes, so each second is a minute of the game. Change `dayMinutes` in `game-config.json`, also while you drive:
+
+| `dayMinutes` | A day and a night last            |
+| ------------ | --------------------------------- |
+| `0`          | The clock stands still            |
+| `24`         | 24 minutes: 1 second is 1 minute  |
+| `60`         | An hour: 2.5 seconds are 1 minute |
+| `1440`       | As in real life                   |
+
+In the pause menu you can jump to another time of day and choose the weather. The next visit goes on at the hour of your last pause.
+
+Clouds come from a number, `cloudSeed`, and the wind moves them (`cloudWind`, `cloudDirection`, `cloudChange`). The same number at the same hour is always the same sky.
 
 | Weather         | What changes                                                                                                                       |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |

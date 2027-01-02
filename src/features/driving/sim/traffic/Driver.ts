@@ -101,6 +101,16 @@ export class Driver {
     return this.rules.traffic.lineHeadway * this.habits.headway;
   }
 
+  /** Time behind somebody who does not go, before it honks (s) */
+  get patience(): number {
+    return this.habits.patience * (1.3 - 0.6 * this.temper);
+  }
+
+  /** Could go, but has not noticed yet */
+  get hesitates(): boolean {
+    return this.hesitated > 0;
+  }
+
   get yieldTime(): number {
     return this.rules.traffic.yieldTime * this.habits.yieldTime;
   }
@@ -127,6 +137,11 @@ export class Driver {
     }
     this.hesitated += seconds;
     return this.hesitated > this.habits.hesitation ? noticed : 0;
+  }
+
+  /** Somebody honks at it: no more dreaming */
+  hearHorn(): void {
+    if (this.hesitates) this.hesitated = Infinity;
   }
 
   /** In another place: nothing of before counts */

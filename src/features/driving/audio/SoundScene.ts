@@ -2,6 +2,7 @@ import { SurfaceKind } from "@/features/driving/sim";
 
 import { CLICK_OUTSIDE, FOLLOW, IMPACT, OPEN_AIR } from "./constants";
 import { EngineVoice } from "./EngineVoice";
+import { Horns } from "./Horns";
 import {
   engineVolume,
   impactVolume,
@@ -34,6 +35,7 @@ export class SoundScene {
   private readonly rain: Voice;
   private readonly traffic: TrafficSound;
   private readonly siren: Siren;
+  private readonly horns: Horns;
   private arrowsOn = false;
   private sinceImpact = 0;
   private lastVelocity: { x: number; y: number; z: number } | undefined;
@@ -89,6 +91,7 @@ export class SoundScene {
     this.rain = new Voice(context, recordings.rain, rainTone);
     this.traffic = new TrafficSound(context, recordings, this.outside);
     this.siren = new Siren(context, recordings, this.outside);
+    this.horns = new Horns(context, recordings, this.outside);
   }
 
   /** @param frame - what happens now */
@@ -156,6 +159,7 @@ export class SoundScene {
     );
     this.traffic.update(frame);
     this.siren.update(frame);
+    this.horns.update(frame);
     this.clickArrows(frame);
     this.hit(frame);
   }
