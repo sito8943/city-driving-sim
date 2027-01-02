@@ -1,5 +1,12 @@
 import { CLICKS, ENGINE_SPEEDS } from "./constants";
-import { engineLoop, noiseLoop, relayClick, squealLoop, thud } from "./synth";
+import {
+  engineLoop,
+  noiseLoop,
+  relayClick,
+  squealLoop,
+  sirenLoop,
+  thud,
+} from "./synth";
 
 /** Samples per second. The browser adapts them to the device */
 const SAMPLE_RATE = 44100;
@@ -27,5 +34,6 @@ export class Recordings {
   readonly squeal = record(squealLoop(SAMPLE_RATE));
   readonly clickOn = record(relayClick(SAMPLE_RATE, CLICKS.on));
   readonly clickOff = record(relayClick(SAMPLE_RATE, CLICKS.off));
+  readonly siren = record(sirenLoop(SAMPLE_RATE));
   readonly thud = record(thud(SAMPLE_RATE));
 }

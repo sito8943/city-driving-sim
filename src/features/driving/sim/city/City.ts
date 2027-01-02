@@ -43,6 +43,8 @@ import {
   type Area,
   type LightColor,
   type Outline,
+  type Street,
+  type StreetSpot,
 } from "./types";
 
 const inside = ({ minX, maxX, minZ, maxZ }: Area, x: number, z: number) =>
@@ -72,6 +74,9 @@ const slab = (outline: Outline): Float32Array =>
   new Float32Array(
     outline.flatMap(([x, z]) => [x, -0.2, z, x, KERB_HEIGHT, z]),
   );
+
+const near = (streets: readonly Street[], place: number, more = 0) =>
+  streets.find(({ at, half }) => Math.abs(place - at) <= half + more);
 
 /** Small city: two avenues with traffic lights and a grid of streets */
 export class City implements DrivingPlace {
@@ -176,10 +181,27 @@ export class City implements DrivingPlace {
       const road = this.highway.roadFor(position, heading);
       return road && { kind: SignKind.Limit, kmh: road.section.kmh };
     }
+    const spot = this.streetAt(position, heading);
+    return spot && { kind: SignKind.Limit, kmh: spot.street.limitKmh };
+  }
+
+  /** @returns street the car drives along, or undefined out of the city */
+  streetAt(
+    { x, z }: { x: number; z: number },
+    heading: { x: number; z: number },
+  ): StreetSpot | undefined {
+    if (!inside(CITY, x, z)) return undefined;
     const alongZ = Math.abs(heading.z) > Math.abs(heading.x);
-    const [streets, place] = alongZ ? [COLUMNS, x] : [ROWS, z];
-    const street = streets.find(({ at, half }) => Math.abs(place - at) <= half);
-    return street && { kind: SignKind.Limit, kmh: street.limitKmh };
+    const street = alongZ ? near(COLUMNS, x) : near(ROWS, z);
+    if (!street) return undefined;
+    const across = alongZ
+      ? near(ROWS, z, CORNER_RADIUS)
+      : near(COLUMNS, x, CORNER_RADIUS);
+    // Right of the heading is (-z, x)
+    const right = alongZ
+      ? (street.at - x) * Math.sign(heading.z)
+      : (z - street.at) * Math.sign(heading.x);
+    return { street, right, junction: across !== undefined };
   }
 
   advance(seconds: number): void {

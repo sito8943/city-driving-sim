@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import { LOOP_LEVEL } from "./constants";
-import { engineLoop, noiseLoop, relayClick, squealLoop, thud } from ".";
+import {
+  engineLoop,
+  noiseLoop,
+  relayClick,
+  SIREN_NOTES,
+  sirenLoop,
+  squealLoop,
+  thud,
+} from ".";
 import { loudness } from "./shape";
 
 const sampleRate = 44100;
@@ -63,4 +71,17 @@ it("starts and ends hits in silence", () => {
     expect(Math.abs(samples[samples.length - 1])).toBeLessThan(0.02);
     expect(samples.every((sample) => Math.abs(sample) < 2)).toBe(true);
   }
+});
+
+describe("siren", () => {
+  it("changes between two notes, and repeats without a click", () => {
+    const samples = sirenLoop(sampleRate);
+    const half = samples.length / 2;
+    const [high, low] = [samples.slice(0, half), samples.slice(half)];
+    const [first, second] = SIREN_NOTES;
+    expect(noteIn(high, first)).toBeGreaterThan(noteIn(high, second) * 10);
+    expect(noteIn(low, second)).toBeGreaterThan(noteIn(low, first) * 10);
+    expect(loudness(samples)).toBeCloseTo(LOOP_LEVEL, 3);
+    expect(jump(samples, samples.length)).toBeLessThan(0.02);
+  });
 });

@@ -12,6 +12,7 @@ import type {
   Section,
   SignFace,
   Span,
+  Station,
 } from "./types";
 
 /** Side of the squares that the roads are sorted in (m) */
@@ -22,6 +23,15 @@ const LEVEL = 2.5;
 
 /** From the asphalt to the signs (m) */
 const SIGN_GAP = { limit: 1.3, panel: 2.8 } as const;
+
+/** Signs for the same drivers are this far apart, or one hides the other (m) */
+const SIGN_ROOM = 14;
+
+/** Places tried along the road, after the one where a sign should stand */
+const SIGN_SEARCH = 40;
+
+/** Of a sign that faces the cars that come */
+const yawOf = ({ heading }: Station) => Math.atan2(-heading.x, -heading.z);
 
 /** Stretches next to the houses */
 const CITY_SIDE = /gate|widen|slip/;
@@ -59,6 +69,10 @@ const railBox = (rail: Rail): Solid => {
     restitution: 0.1,
   };
 };
+
+/** Right of a road, and a gap more (m) */
+const outOf = ({ stations, right }: Section, at: number, gap: number) =>
+  spanAt(right, at / (stations.length - 1)) + gap;
 
 /** Ring road, its ramps and the long highway to the east */
 export class Highway {
@@ -135,6 +149,18 @@ export class Highway {
     });
   }
 
+  /** @returns whether a car goes the wrong way: there is a road, but against it */
+  isAgainst(
+    position: { x: number; y: number; z: number },
+    heading: { x: number; z: number },
+  ): boolean {
+    const back = { x: -heading.x, z: -heading.z };
+    return (
+      this.roadFor(position, back) !== undefined &&
+      this.roadFor(position, heading) === undefined
+    );
+  }
+
   /** @param id - name of a section */
   find(id: string): Section {
     const section = this.sections.find((other) => other.id === id);
@@ -193,31 +219,48 @@ export class Highway {
 
   private createSigns(): HighwaySign[] {
     const signs: HighwaySign[] = [];
-    const place = (
-      { stations, right }: Section,
-      index: number,
-      sign: SignFace,
-    ) => {
-      const at = Math.min(stations.length - 1, index);
+    const isOnRoad = (station: Station, out: number, gap: number) => {
+      const { x, z } = beside(station, out);
+      return this.roadsAt(x, z, gap / 2).some(
+        ({ height }) => Math.abs(height - station.y) < LEVEL,
+      );
+    };
+    /** Next to its own road, and not behind another sign */
+    const isClear = (section: Section, at: number, gap: number) => {
+      const station = section.stations[at];
+      const out = outOf(section, at, gap);
+      const { x, z } = beside(station, out);
+      return (
+        !isOnRoad(station, out, gap) &&
+        signs.every(
+          (other) =>
+            Math.hypot(other.x - x, other.z - z) > SIGN_ROOM ||
+            // For those who come from the other side
+            Math.cos(other.yaw - yawOf(station)) < 0.5,
+        )
+      );
+    };
+    const place = (section: Section, index: number, sign: SignFace) => {
+      const { stations } = section;
+      const gap = SIGN_GAP[sign.kind];
+      const first = Math.min(stations.length - 1, index);
+      const later = stations.findIndex(
+        (_, at) =>
+          at >= first && at < first + SIGN_SEARCH && isClear(section, at, gap),
+      );
+      const at = later < 0 || sign.kind === "panel" ? first : later;
       const station = stations[at];
-      let out = spanAt(right, at / (stations.length - 1)) + SIGN_GAP[sign.kind];
+      let out = outOf(section, at, gap);
       // The next stretch, or a ramp beside this one, can be wider
-      while (
-        this.roadsAt(
-          beside(station, out).x,
-          beside(station, out).z,
-          SIGN_GAP[sign.kind] / 2,
-        ).some(({ height }) => Math.abs(height - station.y) < LEVEL)
-      )
-        out += 0.5;
-      const { heading } = station;
+      while (isOnRoad(station, out, gap)) out += 0.5;
       signs.push({
         ...beside(station, out),
-        // Facing the cars that come
-        yaw: Math.atan2(-heading.x, -heading.z),
+        yaw: yawOf(station),
         ...sign,
       });
     };
+    for (const { id, ...panel } of PANELS)
+      place(this.find(id), 0, { kind: "panel", ...panel });
     const arrivals = new Map<Section, Section[]>();
     for (const from of this.sections)
       for (const { onward } of from.lanes)
@@ -231,8 +274,6 @@ export class Highway {
       if (before.some(({ kmh }) => kmh !== section.kmh))
         place(section, 1, { kind: "limit", kmh: section.kmh });
     }
-    for (const { id, ...panel } of PANELS)
-      place(this.find(id), 0, { kind: "panel", ...panel });
     return signs;
   }
 

@@ -76,7 +76,7 @@ export class TrafficSound {
         TRAFFIC_FOLLOW,
       );
       tires.set(
-        volume * roadVolume(car.speed, "asphalt") * 1.5,
+        volume * roadVolume(car.speed, "asphalt") * 0.45,
         pitch,
         TRAFFIC_FOLLOW,
       );
@@ -88,7 +88,7 @@ export class TrafficSound {
       );
       // Far away, high notes get lost in the air
       tone.frequency.setTargetAtTime(
-        9000 / (1 + distance / 15),
+        5000 / (1 + distance / 15),
         time,
         TRAFFIC_FOLLOW,
       );

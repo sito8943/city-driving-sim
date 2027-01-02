@@ -1,0 +1,50 @@
+@reference "@/styles/global.css";
+
+.report {
+  @apply flex flex-col gap-4;
+}
+
+.report-facts {
+  @apply grid grid-cols-3 gap-4;
+}
+
+.report-facts dt,
+.report-class {
+  @apply text-sm text-text-muted;
+}
+
+.report-facts dd:not(.report-class) {
+  @apply text-xl font-bold tabular-nums;
+}
+
+.report-fines {
+  @apply w-full text-left;
+}
+
+.report-fines :is(th, td) {
+  @apply border-b border-border py-1.5;
+}
+
+.report-fines thead th {
+  @apply text-sm font-normal text-text-muted;
+}
+
+.report-fines :is(th, td):not(:first-child) {
+  @apply pl-4 text-right whitespace-nowrap tabular-nums;
+}
+
+.report-fines tfoot :is(th, td) {
+  @apply border-b-0 font-bold;
+}
+
+.report-licence.lost {
+  @apply rounded-lg bg-bg-error px-3 py-2 text-error;
+}
+
+.report-unseen {
+  @apply text-sm text-text-muted;
+}
+
+.report-actions {
+  @apply flex justify-end;
+}

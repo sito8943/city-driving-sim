@@ -135,7 +135,7 @@ const createPaint = ({ approaches }: City): Mesh => {
 /** Asphalt, markings, sidewalks and the grass around */
 export const createGround = (city: City): Group => {
   const group = new Group();
-  const grassMap = speckledTexture([84, 112, 58], 40);
+  const grassMap = speckledTexture([84, 112, 58], 20);
   const size = city.groundReach * 2;
   // One picture every 9 m
   grassMap.repeat.set(size / 9.2, size / 9.2);
@@ -169,7 +169,7 @@ export const createGround = (city: City): Group => {
     receive(
       asphalt.build(),
       new MeshStandardMaterial({
-        map: speckledTexture([70, 72, 76], 30),
+        map: speckledTexture([70, 72, 76], 11),
         roughness: 0.93,
       }),
     ),
@@ -203,7 +203,7 @@ export const createGround = (city: City): Group => {
     slab(shape);
   }
 
-  const parkMap = speckledTexture([88, 122, 60], 40);
+  const parkMap = speckledTexture([88, 122, 60], 20);
   parkMap.repeat.set(1 / 9, 1 / 9);
   const lawn = new MeshStandardMaterial({ map: parkMap, roughness: 1 });
   for (const block of city.blocks.filter(({ park }) => park))

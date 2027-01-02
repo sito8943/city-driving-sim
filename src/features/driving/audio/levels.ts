@@ -65,10 +65,13 @@ export const squeal = (
   }, 0);
 };
 
-/** @returns volume of the tires that roll, 0 to 1 */
+/**
+ * It grows little at high speed: noise must not cover the engine on a highway
+ * @returns volume of the tires that roll, 0 to 1 on asphalt
+ */
 export const roadVolume = (speed: number, surface: SurfaceKind): number =>
-  clamp(Math.abs(speed) / 35, 0, 1) ** 0.8 *
-  (surface === SurfaceKind.Grass ? 1.6 : 1);
+  clamp(Math.abs(speed) / 35, 0, 1) ** 0.6 *
+  (surface === SurfaceKind.Grass ? 2.4 : 1);
 
 /** @returns volume of the wind, 0 to 1 */
 export const windVolume = (speed: number): number =>
@@ -99,6 +102,10 @@ export const trafficRpm = (speed: number): number => {
  */
 export const distanceVolume = (distance: number, farthest: number): number =>
   (4 / Math.max(4, distance)) * (1 - rise(distance, farthest * 0.5, farthest));
+
+/** Made to be heard from far away, but not to hurt from close */
+export const sirenVolume = (distance: number, farthest: number): number =>
+  (0.55 / (1 + distance / 35)) * (1 - rise(distance, farthest * 0.6, farthest));
 
 /**
  * Pitch of something that moves, as in a siren that passes by

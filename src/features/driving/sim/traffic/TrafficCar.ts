@@ -8,7 +8,7 @@ import {
 } from "@/features/driving/sim/turnSignals";
 import { WHEEL_RADIUS } from "@/features/driving/sim/vehicle";
 
-import { BRAKE_LIGHT, CAR } from "./constants";
+import { BRAKE_LIGHT, CAR, PULL_OVER } from "./constants";
 import type { Driver } from "./Driver";
 import type { TrafficOptions } from "./options";
 import { LaneChange } from "./LaneChange";
@@ -69,6 +69,14 @@ export class TrafficCar implements RoadUser {
   private change: LaneChange | undefined;
   /** This driver does not signal the next turn */
   forgetsSignal = false;
+  /** Drives for the police */
+  police = false;
+  /** Whom the police go after */
+  duty: RoadUser | undefined;
+  /** Has to stop beside the road, where there is room */
+  pulled = false;
+  /** To the right of its lane, out of the way (m) */
+  aside = 0;
   /** Seconds since it was hit, or undefined while it drives */
   loose: number | undefined;
 
@@ -131,7 +139,10 @@ export class TrafficCar implements RoadUser {
 
   /** Side it is going to turn to, when there is a choice */
   get signal(): TurnSignal {
-    if (this.loose !== undefined) return TurnSignal.Hazard;
+    if (this.loose !== undefined || (this.pulled && this.speed < 1))
+      return TurnSignal.Hazard;
+    if (this.pulled || this.aside > 0.2)
+      return this.pulled ? TurnSignal.Right : TurnSignal.Left;
     if (this.forgetsSignal) return TurnSignal.Off;
     const side =
       this.change?.side ?? (this.wish && this.sideOf(this.wish.lane));
@@ -164,7 +175,8 @@ export class TrafficCar implements RoadUser {
     const spot = this.laneAt(distance);
     const right =
       (this.change?.right(distance) ?? 0) +
-      this.driver.error.right(this.driven + ahead);
+      this.driver.error.right(this.driven + ahead) +
+      this.aside;
     if (right === 0) return spot;
     const { x, z } = this.directionAt(distance);
     return { x: spot.x - z * right, y: spot.y, z: spot.z + x * right };
@@ -224,6 +236,8 @@ export class TrafficCar implements RoadUser {
     this.waited = 0;
     this.wish = undefined;
     this.change = undefined;
+    this.pulled = false;
+    this.aside = 0;
     this.driver.forget();
     this.attach();
     this.aim();
@@ -261,7 +275,10 @@ export class TrafficCar implements RoadUser {
     this.at += dx * along.x + dz * along.z;
     // Its own error is added later
     const back =
-      dz * along.x - dx * along.z - this.driver.error.right(this.driven);
+      dz * along.x -
+      dx * along.z -
+      this.driver.error.right(this.driven) -
+      this.aside;
     this.change = new LaneChange(
       back > 0 ? TurnSignal.Left : TurnSignal.Right,
       back,
@@ -273,8 +290,12 @@ export class TrafficCar implements RoadUser {
     this.sinceChange = 0;
   }
 
-  /** Moves along the lane, by giving the body the speed that gets it there */
-  drive(seconds: number): void {
+  /**
+   * Moves along the lane, by giving the body the speed that gets it there
+   * @param seconds - step length
+   * @param aside - wanted distance to the right of the lane (m)
+   */
+  drive(seconds: number, aside = 0): void {
     this.clock += seconds;
     if (this.loose !== undefined) {
       this.loose += seconds;
@@ -288,6 +309,8 @@ export class TrafficCar implements RoadUser {
     if (this.speed === 0) this.acceleration = Math.max(0, this.acceleration);
     this.at += this.speed * seconds;
     this.driven += this.speed * seconds;
+    const slide = this.speed * seconds * PULL_OVER.slant;
+    this.aside += Math.min(slide, Math.max(-slide, aside - this.aside));
     this.sinceChange += seconds;
     if (this.change && this.at - CAR.axle > this.change.end)
       this.change = undefined;

@@ -43,6 +43,8 @@ export const parseConfig = (
     skilled: read("skilled"),
     reckless: read("reckless"),
     pedestrians: read("pedestrians"),
+    rules: read("rules"),
+    police: read("police"),
   };
   return { value, ignored };
 };

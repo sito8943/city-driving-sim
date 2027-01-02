@@ -15,6 +15,8 @@ export type Lane = {
   /** Junction at its end */
   approach: Approach;
   junction: Junction;
+  /** Only for a piece of a lane: the one it belongs to */
+  whole?: Lane;
   /** Pedestrian crossings at both ends. None where the highway comes in */
   crossings: { start: Crossing | undefined; end: Crossing };
   ways: Way[];

@@ -49,7 +49,13 @@ export class TrafficView {
     this.cars.view.root.visible = traffic.carsEnabled;
     this.crowd.view.root.visible = traffic.peopleEnabled;
     if (traffic.carsEnabled)
-      this.cars.view.update(traffic.cars, blend, visibility, carDistance);
+      this.cars.view.update(
+        traffic.cars,
+        blend,
+        visibility,
+        carDistance,
+        elapsed,
+      );
     if (traffic.peopleEnabled)
       this.crowd.view.update(
         walkers,

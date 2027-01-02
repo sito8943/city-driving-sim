@@ -17,6 +17,7 @@ export type { LightOptions } from "./options";
 export { Control, LightColor } from "./types";
 export type {
   Approach,
+  StreetSpot,
   Area,
   Axis,
   Building,

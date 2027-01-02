@@ -1,6 +1,7 @@
 import type RAPIER from "@dimforge/rapier3d-compat";
 
 import { City } from "@/features/driving/sim/city";
+import { Police, type DriveSummary } from "@/features/driving/sim/police";
 import type { DrivingPlace, Solid } from "@/features/driving/sim/place";
 import {
   createPose,
@@ -33,6 +34,8 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
   readonly conePoses: TrackedPose[];
   /** Only in the city */
   readonly traffic: Traffic | undefined;
+  /** Only in the city */
+  readonly police: Police | undefined;
   /** Progress between the last two physics steps, 0 to 1 */
   blend = 0;
 
@@ -41,6 +44,8 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
   private readonly world: RAPIER.World;
   private readonly coneBodies: RAPIER.RigidBody[];
   private pending = 0;
+  /** Since the drive began */
+  private readonly trip = { seconds: 0, meters: 0, topKmh: 0 };
 
   /**
    * @param rapier - initialized Rapier module (`await RAPIER.init()` first)
@@ -82,6 +87,15 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
             this.options,
           )
         : undefined;
+    this.police =
+      place instanceof City && this.traffic
+        ? new Police(
+            place,
+            this.traffic,
+            this.options.police,
+            this.options.rules,
+          )
+        : undefined;
     // Ray casts only see colliders after one world step
     this.world.step();
     this.reset();
@@ -98,8 +112,31 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
     this.traffic?.fill();
   }
 
-  /** Car back to the start and cones back in place */
+  /** What happened since the drive began */
+  get summary(): DriveSummary {
+    return {
+      ...this.trip,
+      deeds: [...(this.police?.record ?? [])],
+      unseen: this.police?.unseen ?? 0,
+    };
+  }
+
+  /** Ends the drive. The police catch whoever they were after */
+  finish(): DriveSummary {
+    this.police?.surrender();
+    return this.summary;
+  }
+
+  /** From the start, with nothing to pay */
+  startOver(): void {
+    this.reset();
+    this.police?.reset();
+    Object.assign(this.trip, { seconds: 0, meters: 0, topKmh: 0 });
+  }
+
+  /** Car back to the start and cones back in place. The drive goes on */
   reset(): void {
+    this.police?.surrender();
     this.vehicle.reset(this.place.spawn);
     this.signals.off();
     this.traffic?.makeRoom(this.place.spawn.position);
@@ -141,6 +178,11 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
     this.traffic?.drive(STEP);
     this.world.step();
     this.traffic?.settle();
+    this.police?.step(STEP);
+    this.trip.seconds += STEP;
+    const speed = Math.abs(this.vehicle.forwardSpeed);
+    this.trip.meters += speed * STEP;
+    this.trip.topKmh = Math.max(this.trip.topKmh, speed * 3.6);
     const { body, forwardSpeed, steerAngle } = this.vehicle;
     this.signals.advance(STEP, {
       yawRate: body.angvel().y,

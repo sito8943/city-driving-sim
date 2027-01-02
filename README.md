@@ -46,6 +46,7 @@ Edit `public/car-flags.json` while driving and save: the car changes within a se
 | `mirrors`                             | Live mirrors in the driver's seat view                    |
 | `turnSignals`                         | Turn signals and hazard lights                            |
 | `traffic`, `pedestrians`              | Other cars, and people on the sidewalks                   |
+| `police`                              | Police cars that go after who breaks the rules            |
 | `signAlert`                           | Advised speed on the dashboard                            |
 | `sound`                               | Everything that is heard                                  |
 
@@ -53,7 +54,7 @@ Wrong names or values are ignored and listed in the browser console.
 
 ### Everything else: `game-config.json`
 
-`public/game-config.json` holds the 196 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
+`public/game-config.json` holds the 215 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
 
 | Section                                     | What it controls                                              | Example                    |
 | ------------------------------------------- | ------------------------------------------------------------- | -------------------------- |
@@ -70,6 +71,8 @@ Wrong names or values are ignored and listed in the browser console.
 | `highway`                                   | Cars on the highway, where they appear, how many take an exit | `"cars": 60`               |
 | `rookies`, `normals`, `skilled`, `reckless` | How many drivers of each level (`share`), and how they drive  | `"share": 5`               |
 | `pedestrians`                               | How many people, and how they walk                            | `"people": 200`            |
+| `rules`                                     | When something counts as breaking a rule                      | `"speedMargin": 3`         |
+| `police`                                    | How many police cars, how far they see, how long they search  | `"cars": 12`               |
 
 Units, ranges and the meaning of every number are in the `options.ts` file of each part. Numbers out of range are moved to the closest limit.
 
@@ -85,6 +88,38 @@ The picture loses sharpness on its own when a device cannot reach `targetFps`, a
 | `reckless` | 35% over the limit, close behind you, goes on at amber, rolls over stop signs, seldom signals, cuts in, cuts corners                                 |
 
 `share` says how many there are of each, compared with the others. For a city of bad drivers, set it to 0 in all but `reckless`. `wander` and `turnWide` are in meters: how far they stray in the lane, and how wide they turn (negative cuts the corner). Most other numbers multiply the same number of `traffic`.
+
+## Rules and police
+
+Breaking a rule costs nothing by itself. It counts only if a police car sees it, and then stops you.
+
+| Moment                                                 | What happens                                                          |
+| ------------------------------------------------------ | --------------------------------------------------------------------- |
+| Nobody saw it                                          | Nothing. The report at the end only says how many went unpunished     |
+| A police car saw it                                    | Lights, siren and a chase. Pull over and stop, and it is written down |
+| You keep going                                         | Running away is one more offence, and other police cars join          |
+| They lose sight of you for 20 s                        | You got away, and pay nothing                                         |
+| You go back to the start, or end the drive, in a chase | You are caught                                                        |
+
+Rules: speed limits, red lights, stop signs, driving on the wrong side or on the sidewalk, and hitting cars or people. Houses block the view, and behind them police only see what is in their mirrors. They stop other reckless drivers too.
+
+**Pause > End drive** shows time, distance, top speed, and the fines and licence points you were caught for. The amounts follow the Spanish traffic law (`sim/rules/law.ts`).
+
+### Names of speeds
+
+The dashboard and the report give each speed a name. They are a scale for every car: yours still goes only as fast as its engine lets it.
+
+| km/h       | Name           |
+| ---------- | -------------- |
+| 0 to 20    | Very slow      |
+| 20 to 50   | Slow (urban)   |
+| 50 to 90   | Moderate       |
+| 90 to 120  | High (highway) |
+| 120 to 160 | Very high      |
+| 160 to 200 | Sporty         |
+| 200 to 300 | Extremely high |
+| 300 to 400 | Supercar       |
+| Over 400   | Elite hypercar |
 
 ## Highway
 
@@ -106,7 +141,7 @@ Two lanes each way and a hard shoulder, with a wall in the middle. Other drivers
 4. Sound: engine, tires, wind, turn signals, other cars (done)
 5. Drivers of different levels, mixed in traffic (done)
 6. Highway: a ring around the city and a long straight, with ramps, a bridge and traffic that overtakes (done)
-7. Road rules and police. Breaking a rule costs nothing by itself: penalties come at the end, and only if the authorities caught you. They also go after reckless drivers
+7. Road rules and police: penalties at the end of the drive, and only if they caught you. They also go after reckless drivers (done)
 8. Weather and night
 9. Steering wheel and pedals
 

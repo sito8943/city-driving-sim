@@ -20,7 +20,8 @@
     "places": {
       "city": "City",
       "track": "Test track"
-    }
+    },
+    "finish": "End drive"
   },
   "controls": {
     "throttle": "Throttle",
@@ -102,6 +103,54 @@
         "label": "Front brake share",
         "hint": "Lower: the rear can lock and slide out."
       }
+    }
+  },
+  "speeds": {
+    "verySlow": "Very slow",
+    "slow": "Slow (urban)",
+    "moderate": "Moderate",
+    "high": "High (highway)",
+    "veryHigh": "Very high",
+    "sporty": "Sporty",
+    "extreme": "Extremely high",
+    "supercar": "Supercar",
+    "hypercar": "Elite hypercar"
+  },
+  "police": {
+    "chase": "Police!",
+    "pullOver": "Pull over and stop",
+    "losing": "They cannot see you",
+    "caught": "The police stopped you",
+    "caughtHint_one": "One offence written down. You pay at the end of the drive",
+    "caughtHint_other": "{{count}} offences written down. You pay at the end of the drive",
+    "escaped": "You lost them",
+    "escapedHint_one": "One offence nobody will fine you for",
+    "escapedHint_other": "{{count}} offences nobody will fine you for"
+  },
+  "report": {
+    "title": "End of the drive",
+    "time": "Time",
+    "distance": "Distance",
+    "topSpeed": "Top speed",
+    "caughtFor": "Caught for",
+    "points": "Points",
+    "fine": "Fine",
+    "total": "Total",
+    "clean": "Nothing to pay. The police never caught you.",
+    "licence": "You keep {{left}} of the {{all}} points of your licence.",
+    "licenceLost": "No points left: you lose your driving licence.",
+    "unseen_one": "One more offence went unpunished.",
+    "unseen_other": "{{count}} more offences went unpunished.",
+    "again": "New drive",
+    "offenses": {
+      "speeding": "{{speed}} km/h where the limit is {{limit}}",
+      "redLight": "Went through a red light",
+      "stopSign": "Did not stop at a stop sign",
+      "wrongWay": "Drove on the wrong side",
+      "sidewalk": "Drove on the sidewalk",
+      "crash": "Hit another car",
+      "person": "Ran over a person",
+      "flight": "Ran away from the police"
     }
   }
 }

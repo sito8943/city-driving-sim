@@ -13,6 +13,9 @@ export const CAR_COLORS = [
   0xc9b48a,
 ] as const;
 
+/** Of the cars of the police */
+export const POLICE_COLOR = 0xf2f4f5;
+
 /** Each driver thinks again after this many physics steps */
 export const THINK_STEPS = 6;
 
@@ -99,6 +102,62 @@ export const CITY_RETURN = 130;
 
 /** The city can have this many cars less or more than it should */
 export const CITY_SPARE = 2;
+
+/** How the police look for a way to somebody (m) */
+export const PURSUIT = {
+  /** Farther than this from every lane, no street leads there */
+  reach: 14,
+  /** Lanes that go elsewhere count as this much farther, at a right angle */
+  against: 3,
+  /** Beside the car, or just behind it */
+  beside: 4,
+  /** Streets are longer than a straight line */
+  guess: 1.4,
+  /** How far they follow the highway with their eyes */
+  ahead: 900,
+  /** A turn in the middle of the street has to save this much */
+  worthTurning: 60,
+  /** Close enough to stop next to somebody who stands */
+  arrived: 11,
+  /** They stay behind somebody ahead, on the highway and in town */
+  follow: 160,
+  followInTown: 45,
+  behind: 3,
+  /** Roads bend this much at most, for each meter ahead */
+  bend: 0.18,
+  /** They slow down to this before a red light (m/s) */
+  careful: 6,
+  /** Braking they count on to change their mind (m/s2) */
+  brake: 3,
+  /** And look this far ahead at the cars that come (s) */
+  looks: 2.2,
+} as const;
+
+/** To turn around in the middle of a street (m) */
+export const U_TURN = {
+  /** Between both lanes */
+  least: 3.3,
+  most: 11.5,
+  /** Kept to both ends of the street */
+  room: 16,
+  /** Wanted, and how much it may swing out first to get it */
+  diameter: 7,
+  swing: 0.8,
+  /** Road to swing out, and to the place where it starts */
+  run: 5,
+  lead: 4,
+} as const;
+
+/** Somebody stopped by the police */
+export const PULL_OVER = {
+  /** To the hard shoulder, and to the kerb (m) */
+  shoulder: 3,
+  kerb: 0.9,
+  /** Sideways for each meter driven */
+  slant: 0.1,
+  /** Calm braking (m/s2) */
+  brake: 2,
+} as const;
 
 /** How drivers stray from their line, along the road (m) */
 export const WOBBLE = {

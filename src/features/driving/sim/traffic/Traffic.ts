@@ -7,7 +7,10 @@ import {
   LightColor,
   type City,
 } from "@/features/driving/sim/city";
+import type { PoliceOptions } from "@/features/driving/sim/police/options";
+import type { Hit } from "@/features/driving/sim/rules";
 import { seededRandom } from "@/features/driving/sim/random";
+import { SurfaceKind } from "@/features/driving/sim/surface";
 import type { SignalOptions } from "@/features/driving/sim/turnSignals";
 
 import {
@@ -23,6 +26,9 @@ import {
   LINE_SPACE,
   PERSON_SPACE,
   PLAYER_RANGE,
+  PULL_OVER,
+  PURSUIT,
+  U_TURN,
   ROLLING_STOP,
   ROOM,
   SLOW_BRAKE,
@@ -37,6 +43,7 @@ import type { HighwayOptions, PeopleOptions, TrafficOptions } from "./options";
 import type { RoadPoint, Spot } from "./Path";
 import { People, type Arrival } from "./People";
 import { changeLength, isLaneFree, laneBeside } from "./overtaking";
+import { lanesBack, passesAt, routeTo, turnAround } from "./pursuit";
 import { createRoads } from "./roads";
 import { TrafficCar } from "./TrafficCar";
 import { Population } from "./Population";
@@ -49,6 +56,7 @@ export type TrafficRules = Readonly<DriverLevels> & {
   highway: Readonly<HighwayOptions>;
   pedestrians: Readonly<PeopleOptions>;
   turnSignals: Readonly<SignalOptions>;
+  police: Readonly<PoliceOptions>;
 };
 
 /** What a driver has to keep away from, and how fast it gets away */
@@ -82,7 +90,7 @@ export class Traffic {
   private readonly population: Population;
   private readonly random = seededRandom(7);
   private readonly playerBody: RAPIER.RigidBody;
-  private readonly player: RoadUser = {
+  readonly player: RoadUser = {
     x: 0,
     y: 0,
     z: 0,
@@ -93,6 +101,7 @@ export class Traffic {
   private readonly turn = new Quaternion();
   private steps = 0;
   private enabled = true;
+  private hits: Hit[] = [];
   /** People on the streets, or nobody */
   peopleEnabled = true;
 
@@ -170,6 +179,49 @@ export class Traffic {
     }
     for (const { body } of cars.splice(population.wanted))
       this.world.removeRigidBody(body);
+    this.hirePolice();
+  }
+
+  /** Spread among all the cars, in the city and on the highway */
+  private hirePolice(): void {
+    const { cars } = this;
+    const count = Math.min(cars.length, Math.round(this.rules.police.cars));
+    const every = cars.length / Math.max(1, count);
+    const chosen = new Set(
+      Array.from({ length: count }, (_, index) => Math.floor(index * every)),
+    );
+    cars.forEach((car, index) => {
+      car.police = chosen.has(index);
+      car.driver.officer = car.police;
+      if (!car.police) this.release(car);
+    });
+  }
+
+  /** Police cars that can do their work */
+  get officers(): TrafficCar[] {
+    if (!this.enabled) return [];
+    return this.cars.filter(({ police, loose }) => police && !loose);
+  }
+
+  /** Sends a police car after somebody, with the siren on */
+  chase(car: TrafficCar, target: RoadUser): void {
+    car.duty = target;
+    car.driver.hurry = this.rules.police.chaseSpeed;
+  }
+
+  /** Back to driving like anybody else */
+  release(car: TrafficCar): void {
+    car.duty = undefined;
+    car.driver.hurry = 1;
+  }
+
+  /** @returns what the player has run into since the last time it was asked */
+  takeHits(): Hit[] {
+    const { hits, people } = this;
+    for (; people.struck > 0; people.struck -= 1)
+      hits.push({ kind: "person", fault: true });
+    this.hits = [];
+    return hits;
   }
 
   get carsEnabled(): boolean {
@@ -206,7 +258,7 @@ export class Traffic {
         if (car.loose === undefined) this.think(car, seconds * THINK_STEPS);
         else this.recover(car);
       }
-      car.drive(seconds);
+      car.drive(seconds, this.asideOf(car));
       this.changeLeg(car);
     });
   }
@@ -215,7 +267,10 @@ export class Traffic {
   settle(): void {
     if (!this.enabled) return;
     for (const car of this.cars) {
-      if (apart(car, this.player) < 7 && this.touchesPlayer(car)) car.crash();
+      if (apart(car, this.player) < 7 && this.touchesPlayer(car)) {
+        if (car.loose === undefined) this.blame(car);
+        car.crash();
+      }
       car.settle();
     }
   }
@@ -233,6 +288,15 @@ export class Traffic {
     player.heading.z = this.nose.z / length;
     player.velocity.x = velocity.x;
     player.velocity.z = velocity.z;
+  }
+
+  /** Whoever drove towards the other one faster */
+  private blame(car: TrafficCar): void {
+    const { player } = this;
+    const [x, z] = [car.x - player.x, car.z - player.z];
+    const mine = player.velocity.x * x + player.velocity.z * z;
+    const other = -(car.velocity.x * x + car.velocity.z * z);
+    this.hits.push({ kind: "car", fault: mine > 0 && mine > other });
   }
 
   private touchesPlayer(car: TrafficCar): boolean {
@@ -267,8 +331,14 @@ export class Traffic {
         exit?.slip === true &&
         exit.onward !== undefined &&
         // Those who already left the road do not go back
-        ((next.slip && car.exits) || this.population.takesExit(exit));
+        ((next.slip && car.exits) || this.wantsExit(car, next, exit));
     }
+  }
+
+  private wantsExit(car: TrafficCar, strip: Strip, exit: Strip): boolean {
+    const { duty } = car;
+    if (!duty) return this.population.takesExit(exit);
+    return passesAt(exit, duty) < passesAt(strip, duty) - 5;
   }
 
   /** Decides where a car goes after a lane */
@@ -312,6 +382,12 @@ export class Traffic {
         closeness(crossing + 0.5, 0, LINE_SPACE, lineHeadway),
       );
     const obstacle = this.closer(this.obstacleAhead(car), this.movingIn(car));
+    const target = this.targetAhead(car);
+    if (target)
+      pressure = Math.max(
+        pressure,
+        closeness(target.gap, target.speed, space, headway),
+      );
     if (obstacle)
       pressure = Math.max(
         pressure,
@@ -328,13 +404,127 @@ export class Traffic {
       SLOW_BRAKE.still + car.speed * SLOW_BRAKE.perSpeed,
     );
     const hardest = Math.min(panic, Math.max(calm, needed * firmness));
-    const right = Math.max(-hardest, accelerate * (1 - free - pressure));
+    const calmly = Math.max(-hardest, accelerate * (1 - free - pressure));
+    const right = this.canPark(car)
+      ? Math.min(calmly, -PULL_OVER.brake)
+      : calmly;
     car.wanted = car.driver.decide(right, car.speed < 0.01, seconds);
-    if (car.leg.kind !== "strip") this.overtake(car, obstacle, seconds);
-    else {
-      this.changeStrip(car, car.leg, obstacle, seconds);
-      this.population.bringBack(car, this.player);
+    if (car.duty) this.pursue(car, car.duty);
+    if (car.leg.kind !== "strip") {
+      if (!car.pulled) this.overtake(car, obstacle, seconds);
+      return;
     }
+    this.changeStrip(car, car.leg, obstacle, seconds);
+    if (!car.duty && !car.pulled) this.population.bringBack(car, this.player);
+  }
+
+  /** Takes the street that leads to somebody, or turns around */
+  private pursue(car: TrafficCar, target: RoadUser): void {
+    const { leg, at } = car;
+    const { lanes } = this;
+    if (leg.kind !== "lane" || car.changing) return;
+    if (car.holding) {
+      // Too late to choose another street
+      const stop = car.speed ** 2 / (2 * PURSUIT.brake);
+      if (car.holding.from !== leg || car.toEnd < stop + 2) return;
+      car.holding = undefined;
+    }
+    const route = routeTo(lanes, leg, at, target);
+    if (car.next?.kind === "way" && car.next.to.kind === "lane")
+      if (car.next.to.whole) return;
+    const turnsAt = at + U_TURN.lead;
+    const isBehind =
+      (target.x - car.x) * car.heading.x + (target.z - car.z) * car.heading.z <
+      0;
+    const back =
+      leg.whole || !isBehind || turnsAt + U_TURN.room > leg.path.length
+        ? []
+        : lanesBack(lanes, leg, turnsAt);
+    let least = route.distance - PURSUIT.worthTurning;
+    let choice: (typeof back)[number] | undefined;
+    for (const other of back) {
+      const { distance } = routeTo(lanes, other.lane, other.at, target);
+      if (distance >= least) continue;
+      least = distance;
+      choice = other;
+    }
+    if (choice) {
+      const turn = turnAround(leg, turnsAt, choice.lane, choice.at);
+      car.leg = turn.lane;
+      car.next = turn.way;
+    } else if (route.way) car.next = route.way;
+  }
+
+  /** Stopped by the police: also needs room to stand out of the way */
+  private canPark(car: TrafficCar): boolean {
+    if (!car.pulled) return false;
+    const { leg, speed } = car;
+    if (speed < 2) return leg.kind !== "way";
+    const stop = speed ** 2 / (2 * PULL_OVER.brake) + 3;
+    if (leg.kind === "lane") return car.at > CAR.axle * 2 && car.toEnd > stop;
+    if (leg.kind === "way" || leg.slip || leg.ramp) return false;
+    if (leg.right && !leg.right.slip) return false;
+    return [0, stop / 2, stop].every((ahead) => this.hasShoulder(car, ahead));
+  }
+
+  /** @returns whether the asphalt is wide enough to stand beside the lane */
+  private hasShoulder(car: TrafficCar, ahead: number): boolean {
+    const { x, z } = car.leg.path.at(car.at + ahead);
+    const heading = car.leg.path.headingAt(car.at + ahead);
+    const right = PULL_OVER.shoulder + CAR.halfWidth;
+    return (
+      this.city.surfaceAt(x - heading.z * right, z + heading.x * right) ===
+      SurfaceKind.Asphalt
+    );
+  }
+
+  /** How far to the right of its lane a car should be (m) */
+  private asideOf(car: TrafficCar): number {
+    const { leg } = car;
+    if (leg.kind === "strip") {
+      const stops = car.pulled ? this.canPark(car) : this.stopsBehind(car);
+      return stops ? PULL_OVER.shoulder : 0;
+    }
+    if (!car.pulled || leg.kind === "way") return 0;
+    // The left lane of an avenue has another one on its right
+    const beside = laneBeside(leg);
+    if (!beside) return PULL_OVER.kerb;
+    const { heading } = leg.approach;
+    const [own, other] = [leg.path.at(0), beside.path.at(0)];
+    const right = (own.x - other.x) * heading.z - (own.z - other.z) * heading.x;
+    return right > 0 ? 0 : PULL_OVER.kerb;
+  }
+
+  /** On the shoulder too, behind somebody who stands there */
+  private stopsBehind(car: TrafficCar): boolean {
+    const { duty } = car;
+    return (
+      duty !== undefined &&
+      Math.hypot(duty.velocity.x, duty.velocity.z) < 1.5 &&
+      apart(car, duty) < PURSUIT.follow / 2 &&
+      this.hasShoulder(car, 0)
+    );
+  }
+
+  /** The police stay behind who they follow, and stop next to who stands */
+  private targetAhead(car: TrafficCar): Obstacle | undefined {
+    const { duty, heading, leg } = car;
+    if (!duty || Math.abs(duty.y - car.y) > LEVEL) return undefined;
+    const { velocity } = duty;
+    const [x, z] = [duty.x - car.x, duty.z - car.z];
+    const along = x * heading.x + z * heading.z;
+    const aside = Math.abs(x * heading.z - z * heading.x);
+    const speed = velocity.x * heading.x + velocity.z * heading.z;
+    const isSlow = Math.hypot(velocity.x, velocity.z) < 1.5;
+    if (isSlow && Math.hypot(x, z) < PURSUIT.arrived)
+      return { gap: 1, speed: 0 };
+    const reach = leg.kind === "strip" ? PURSUIT.follow : PURSUIT.followInTown;
+    if (along < CAR.halfLength || along > reach || speed < -1) return undefined;
+    if (aside > 5 + along * PURSUIT.bend) return undefined;
+    return {
+      gap: Math.max(1, along - CAR.halfLength * 2 - PURSUIT.behind),
+      speed: Math.max(0, speed),
+    };
   }
 
   /** Changes lane on an avenue when somebody is in the way */
@@ -345,7 +535,8 @@ export class Traffic {
   ): void {
     const { leg, speed, driver } = car;
     if (leg.kind !== "lane" || car.changing || car.holding) return;
-    const lane = laneBeside(leg);
+    // A piece of a lane has nobody beside
+    const lane = leg.whole ? undefined : laneBeside(leg);
     if (!lane) return;
     const length = changeLength(car);
     const limit = (leg.approach.street.limitKmh / 3.6) * driver.haste;
@@ -420,7 +611,7 @@ export class Traffic {
     const { leg, next, toEnd } = car;
     if (leg.kind === "strip") {
       car.waited = car.speed < 1 ? car.waited + seconds : 0;
-      const red = this.redLineAfter(leg, toEnd);
+      const red = car.duty ? undefined : this.redLineAfter(leg, toEnd);
       return red ?? (car.changing ? undefined : lineOfEndingLane(car, leg));
     }
     if (leg.kind === "way" || next?.kind !== "way" || toEnd < -0.5)
@@ -436,7 +627,7 @@ export class Traffic {
       const rest = toEnd - car.speed * (reaction + FOOT_TIME);
       const tooLate =
         rest < -LINE_SPACE / 2 || brakingFor(car.speed, rest) > amberBrake;
-      if (!mustStop || tooLate || car.goesAnyway) return undefined;
+      if (!mustStop || tooLate || car.goesAnyway || car.duty) return undefined;
       car.holding = undefined;
     } else if (
       toEnd < car.speed * 3 + 4 &&
@@ -509,6 +700,7 @@ export class Traffic {
     way: Way,
     light: LightColor | undefined,
   ): boolean {
+    if (car.duty) return this.mayForce(car, way);
     if (
       light &&
       light !== LightColor.Green &&
@@ -525,6 +717,22 @@ export class Traffic {
       this.hasRoom(car, way) &&
       !this.mustYield(car, way) &&
       !this.playerCrosses(car, way)
+    );
+  }
+
+  /** With the siren on no light counts, only who is in the way */
+  private mayForce(car: TrafficCar, way: Way): boolean {
+    return (
+      car.speed < PURSUIT.careful &&
+      !this.cars.some(({ holding }) => holding && way.conflicts.has(holding)) &&
+      this.hasRoom(car, way) &&
+      !this.cars.some(
+        (other) =>
+          other !== car &&
+          other !== car.duty &&
+          this.crosses(other, car, way, PURSUIT.looks),
+      ) &&
+      (car.duty === this.player || !this.playerCrosses(car, way))
     );
   }
 
@@ -546,7 +754,8 @@ export class Traffic {
     let free = to.path.length;
     for (const other of this.cars) {
       if (other === car) continue;
-      if (other.leg === to) {
+      const { leg } = other;
+      if (leg === to || (leg.kind === "lane" && leg.whole === to)) {
         if (other.speed < 2) free = Math.min(free, other.at - CAR.halfLength);
       } else if (other.holding?.to === to) taken += 1;
     }
@@ -568,20 +777,30 @@ export class Traffic {
   }
 
   private playerCrosses(car: TrafficCar, way: Way): boolean {
-    const { player } = this;
-    const { velocity, heading } = player;
-    const [x, z] = [player.x - car.x, player.z - car.z];
+    const moving =
+      Math.hypot(this.player.velocity.x, this.player.velocity.z) > 1;
+    const { yieldTime } = car.driver;
+    const seconds = moving ? (way.rank > 0 ? yieldTime : 1.5) : 0;
+    return this.crosses(this.player, car, way, seconds);
+  }
+
+  /** @returns whether somebody gets to a way soon, if it goes on like now */
+  private crosses(
+    user: RoadUser,
+    car: TrafficCar,
+    way: Way,
+    seconds: number,
+  ): boolean {
+    const { velocity, heading } = user;
+    const [x, z] = [user.x - car.x, user.z - car.z];
     const behind =
       x * car.heading.x + z * car.heading.z < 0 &&
       heading.x * car.heading.x + heading.z * car.heading.z > 0.7;
     if (behind || Math.hypot(x, z) > PLAYER_RANGE) return false;
-    const moving = Math.hypot(velocity.x, velocity.z) > 1;
-    const { yieldTime } = car.driver;
-    const seconds = moving ? (way.rank > 0 ? yieldTime : 1.5) : 0;
     for (let time = 0; time <= seconds; time += 0.3) {
       const spot = {
-        x: player.x + velocity.x * time,
-        z: player.z + velocity.z * time,
+        x: user.x + velocity.x * time,
+        z: user.z + velocity.z * time,
       };
       if (way.path.samples.some((sample) => apart(sample, spot) < 2.4))
         return true;

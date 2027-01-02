@@ -10,6 +10,7 @@ import {
   windVolume,
 } from "./levels";
 import type { Recordings } from "./Recordings";
+import { Siren } from "./Siren";
 import { TrafficSound } from "./TrafficSound";
 import type { SoundFrame } from "./types";
 import { Voice } from "./Voice";
@@ -29,6 +30,7 @@ export class SoundScene {
   private readonly roadTone: BiquadFilterNode;
   private readonly wind: Voice;
   private readonly traffic: TrafficSound;
+  private readonly siren: Siren;
   private arrowsOn = false;
   private sinceImpact = 0;
   private lastVelocity: { x: number; y: number; z: number } | undefined;
@@ -62,12 +64,13 @@ export class SoundScene {
     this.road = new Voice(context, recordings.noise, this.roadTone);
     const windTone = new BiquadFilterNode(context, {
       type: "bandpass",
-      frequency: 520,
+      frequency: 420,
       Q: 0.5,
     });
     windTone.connect(this.outside);
     this.wind = new Voice(context, recordings.noise, windTone);
     this.traffic = new TrafficSound(context, recordings, this.outside);
+    this.siren = new Siren(context, recordings, this.outside);
   }
 
   /** @param frame - what happens now */
@@ -108,21 +111,22 @@ export class SoundScene {
       FOLLOW.noise,
     );
     this.road.set(
-      roadVolume(speed, surface) * 1.6 * options.road,
+      roadVolume(speed, surface) * 0.7 * options.road,
       1,
       FOLLOW.noise,
     );
     this.roadTone.frequency.setTargetAtTime(
-      surface === SurfaceKind.Grass ? 260 : 420 + Math.abs(speed) * 14,
+      surface === SurfaceKind.Grass ? 260 : 380 + Math.abs(speed) * 7,
       currentTime,
       FOLLOW.noise,
     );
     this.wind.set(
-      windVolume(speed) * 1.5 * options.wind,
+      windVolume(speed) * 0.6 * options.wind,
       1 + Math.abs(speed) / 90,
       FOLLOW.noise,
     );
     this.traffic.update(frame);
+    this.siren.update(frame);
     this.clickArrows(frame);
     this.hit(frame);
   }

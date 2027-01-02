@@ -4,6 +4,11 @@
 
 ### Features
 
+- Road rules and police. Patrol cars that see you break a rule chase you with lights and siren. Stop and it is written down, or get out of their sight and pay nothing
+- They also stop reckless drivers, who drive better for a while
+- End of the drive, in the pause menu: time, distance, top speed, and the fines and licence points you were caught for
+- Each speed has a name, from very slow to elite hypercar, on the dashboard and at the end of the drive
+- `game-config.json`: sections `rules` and `police`. `car-flags.json`: switch `police`
 - Highway, joined to the city without loading: a ring around it, and a straight of 3 km at 120 with a place to turn around. Ramps, a bridge, guard rails, blue signs and trees
 - Cars drive in and out of the city, get on the highway by the ramps, keep right, pass on the left and make room for others
 - `game-config.json`: section `highway`
@@ -23,6 +28,9 @@
 
 ### Fixes
 
+- Tires, wind and passing cars no longer cover the engine on the highway, and changing from the driver's seat to the far view is less of a jump
+- Asphalt and grass have less grain, which turned into visible noise at speed
+- Speed limit signs of the highway no longer cover each other where a ramp joins
 - Drivers who wait to turn left go at amber, once the others stop, instead of waiting for several lights
 - Both mirrors are drawn in every picture. They took turns, so each one moved at half the speed
 - The steering wheel on the dashboard turns smoothly, without jumps

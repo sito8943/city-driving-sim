@@ -109,6 +109,17 @@ describe("highway", () => {
       ).toEqual([]);
   });
 
+  it("hides no sign behind another one for the same drivers", () => {
+    const { signs } = highway;
+    signs.forEach((sign, index) => {
+      for (const other of signs.slice(index + 1)) {
+        if (Math.cos(sign.yaw - other.yaw) < 0.5) continue;
+        const apart = Math.hypot(sign.x - other.x, sign.z - other.z);
+        expect(apart, JSON.stringify([sign, other])).toBeGreaterThan(12);
+      }
+    });
+  });
+
   it("has no bend that throws a car off at its limit", () => {
     for (const { id, stations, kmh } of sections)
       stations.slice(1).forEach(({ x, z, heading }, index) => {

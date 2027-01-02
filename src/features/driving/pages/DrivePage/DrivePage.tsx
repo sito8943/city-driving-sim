@@ -12,9 +12,11 @@ import { Button, IconButton, Spinner } from "@sito/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DriveReport } from "@/features/driving/components/DriveReport";
 import { Hud } from "@/features/driving/components/Hud";
 import { KeyDisplay } from "@/features/driving/components/KeyDisplay";
 import { PauseDialog } from "@/features/driving/components/PauseDialog";
+import { PoliceNotice } from "@/features/driving/components/PoliceNotice";
 import { TuningPanel } from "@/features/driving/components/TuningPanel";
 import { withFlags } from "@/features/driving/flags";
 import {
@@ -31,7 +33,7 @@ import {
   saveSetup,
   saveSound,
 } from "@/features/driving/setup";
-import type { CarSetup, PlaceId } from "@/features/driving/sim";
+import type { CarSetup, DriveSummary, PlaceId } from "@/features/driving/sim";
 
 import "./styles.css";
 
@@ -56,6 +58,7 @@ function DrivePage() {
   const [hasDriven, setHasDriven] = useState(false);
   const [tuning, setTuning] = useState(false);
   const [sound, setSound] = useState(loadSound);
+  const [summary, setSummary] = useState<DriveSummary>();
 
   const pause = useCallback(() => setPaused(true), []);
   const toggleTuning = useCallback(() => setTuning((open) => !open), []);
@@ -128,6 +131,7 @@ function DrivePage() {
       {game ? (
         <>
           <Hud game={game} signAlert={flags.features.signAlert} />
+          <PoliceNotice game={game} />
           {import.meta.env.DEV ? <KeyDisplay game={game} /> : null}
           <nav
             className="drive-actions"
@@ -158,13 +162,22 @@ function DrivePage() {
         </>
       ) : null}
       <PauseDialog
-        open={paused && status !== GameStatus.Failed}
+        open={paused && !summary && status !== GameStatus.Failed}
         first={!hasDriven}
         place={place}
         onPlaceChange={changePlace}
         onResume={() => {
           setPaused(false);
           setHasDriven(true);
+        }}
+        onFinish={() => setSummary(game?.finish())}
+      />
+      <DriveReport
+        summary={summary}
+        onNewDrive={() => {
+          game?.startOver();
+          setSummary(undefined);
+          setPaused(false);
         }}
       />
     </main>

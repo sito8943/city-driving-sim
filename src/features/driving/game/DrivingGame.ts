@@ -16,6 +16,7 @@ import {
   TurnSignal,
   type CarSetup,
   type DriverInput,
+  type DriveSummary,
 } from "@/features/driving/sim";
 
 import { DriveRecorder } from "./DriveRecorder";
@@ -140,6 +141,7 @@ export class DrivingGame {
       traffic.carsEnabled = flags.features.traffic;
       traffic.peopleEnabled = flags.features.pedestrians;
     }
+    if (this.sim.police) this.sim.police.enabled = flags.features.police;
     if (!flags.features.turnSignals) this.sim.signals.off();
     this.followSound();
     this.recorder?.add("flags", flags);
@@ -150,6 +152,19 @@ export class DrivingGame {
     this.renderer.reset();
     this.audio.reset();
     this.outdated = true;
+  }
+
+  /** @returns how the drive went, and what has to be paid */
+  finish(): DriveSummary {
+    const summary = this.sim.finish();
+    this.recorder?.add("end", summary);
+    return summary;
+  }
+
+  /** Another drive, from the start and with nothing to pay */
+  startOver(): void {
+    this.sim.startOver();
+    this.reset();
   }
 
   nextCamera(): void {
@@ -298,6 +313,7 @@ export class DrivingGame {
       notice,
       tooFast:
         !!notice && speed > notice.kmh + this.config.dashboard.speedTolerance,
+      police: this.sim.police?.report,
       inside: this.renderer.chaseCamera.inside,
       lateralG: vehicle.acceleration.left,
       forwardG: vehicle.acceleration.forward,

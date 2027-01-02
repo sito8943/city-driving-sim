@@ -1,6 +1,6 @@
 import {
+  DriverLevel,
   levelFor,
-  type DriverLevel,
   type DriverLevels,
   type LevelOptions,
 } from "./levels";
@@ -24,6 +24,12 @@ export class Driver {
   level: DriverLevel;
   /** How it strays from its line */
   readonly error: HumanError;
+  /** A police officer, who drives well */
+  officer = false;
+  /** Share of the normal speed: more behind somebody who flees */
+  hurry = 1;
+  /** Drives like anybody else for a while, after a fine (s) */
+  calm = 0;
   private thoughts: Thought[] = [];
   private hesitated = 0;
 
@@ -49,12 +55,13 @@ export class Driver {
     const { slowestDriver, fastestDriver } = this.rules.traffic;
     return (
       (slowestDriver + this.temper * (fastestDriver - slowestDriver)) *
-      this.habits.speed
+      this.habits.speed *
+      this.hurry
     );
   }
 
   get accelerate(): number {
-    return this.rules.traffic.accelerate * this.habits.accelerate;
+    return this.rules.traffic.accelerate * this.habits.accelerate * this.hurry;
   }
 
   get brake(): number {
@@ -70,11 +77,11 @@ export class Driver {
   }
 
   get cornering(): number {
-    return this.rules.traffic.cornering * this.habits.cornering;
+    return this.rules.traffic.cornering * this.habits.cornering * this.hurry;
   }
 
   get headway(): number {
-    return this.rules.traffic.headway * this.habits.headway;
+    return (this.rules.traffic.headway * this.habits.headway) / this.hurry;
   }
 
   get lineHeadway(): number {
@@ -98,7 +105,8 @@ export class Driver {
    * @returns acceleration the driver asks for (m/s2)
    */
   decide(wanted: number, standing: boolean, seconds: number): number {
-    this.level = levelFor(this.lot, this.rules);
+    this.calm = Math.max(0, this.calm - seconds);
+    this.level = this.levelNow();
     const noticed = this.notice(wanted, seconds);
     if (!standing || noticed <= 0) {
       this.hesitated = 0;
@@ -113,6 +121,11 @@ export class Driver {
     this.thoughts = [];
     this.hesitated = 0;
     this.error.forget();
+  }
+
+  private levelNow(): DriverLevel {
+    if (this.officer) return DriverLevel.Skilled;
+    return this.calm > 0 ? DriverLevel.Normal : levelFor(this.lot, this.rules);
   }
 
   private notice(wanted: number, seconds: number): number {

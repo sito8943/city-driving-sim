@@ -1,4 +1,6 @@
 import { LIGHT_OPTIONS, STOCK_LIGHTS, type LightOptions } from "./city";
+import { POLICE_OPTIONS, STOCK_POLICE, type PoliceOptions } from "./police";
+import { RULE_OPTIONS, STOCK_RULES, type RuleOptions } from "./rules";
 import {
   STOCK_SURFACES,
   SURFACE_OPTIONS,
@@ -35,6 +37,8 @@ export const SIM_OPTIONS = {
   highway: HIGHWAY_OPTIONS,
   ...LEVEL_OPTIONS,
   pedestrians: PEOPLE_OPTIONS,
+  rules: RULE_OPTIONS,
+  police: POLICE_OPTIONS,
 } as const;
 
 export type SimOptions = DriverLevels & {
@@ -45,6 +49,8 @@ export type SimOptions = DriverLevels & {
   traffic: TrafficOptions;
   highway: HighwayOptions;
   pedestrians: PeopleOptions;
+  rules: RuleOptions;
+  police: PoliceOptions;
 };
 
 export const STOCK_SIM: Readonly<SimOptions> = {
@@ -56,6 +62,8 @@ export const STOCK_SIM: Readonly<SimOptions> = {
   highway: STOCK_HIGHWAY,
   ...STOCK_LEVELS,
   pedestrians: STOCK_PEOPLE,
+  rules: STOCK_RULES,
+  police: STOCK_POLICE,
 };
 
 /** An empty city, to try the car on its own */

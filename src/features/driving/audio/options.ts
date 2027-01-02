@@ -16,6 +16,9 @@ export const SOUND_OPTIONS = {
   impacts: number(1, 0, 4),
   /** Other cars */
   traffic: number(1, 0, 4),
+  /** Police, and how far away they are heard (m) */
+  sirens: number(1, 0, 4),
+  sirenDistance: number(260, 20, 2000),
   /** How many of them are heard at once: the closest ones */
   trafficVoices: number(6, 0, 12),
   /** Farther than this they are silent (m) */

@@ -13,8 +13,8 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 
 ## Structure (`src/features/driving/`)
 
-- `sim/`: `tire` (combined slip + relaxation), `powertrain` (engine, clutch, gearbox), `vehicle` (suspension, ABS, TC), `place` (what any place offers), `track` and `city` (the two places), `highway` (ring and long straight around the city), `surface` (grip), `traffic` (lanes, footpaths, other cars and people; city only), `DrivingSim` (Rapier world, 120 Hz fixed step)
-- `input/` keyboard and gamepad, `render/` Three.js, `setup/` saved car setup, `audio/` sound, `flags/` live switches, `config/` live numbers, `game/` frame loop, `components/` + `pages/` UI
+- `sim/`: `tire` (combined slip + relaxation), `powertrain` (engine, clutch, gearbox), `vehicle` (suspension, ABS, TC), `place` (what any place offers), `track` and `city` (the two places), `highway` (ring and long straight around the city), `surface` (grip), `traffic` (lanes, footpaths, other cars and people; city only), `rules` (what breaks the law, and its price), `police` (who saw it, chases), `DrivingSim` (Rapier world, 120 Hz fixed step)
+- `speed/` names of speeds, `input/` keyboard and gamepad, `render/` Three.js, `setup/` saved car setup, `audio/` sound, `flags/` live switches, `config/` live numbers, `game/` frame loop, `components/` + `pages/` UI
 
 ## Conventions
 
@@ -44,6 +44,13 @@ Realistic driving simulator in the browser. No backend: settings live in localSt
 - `HumanError` moves a car off its line by the road driven, never by time: a car that stands still must not slide sideways.
 - Whoever is inside a junction must hold its way (`car.holding`), or others drive into it.
 - Tests about obeying rules use normal drivers only (`withTraffic` default).
+
+## Rules and police
+
+- `RuleWatch` only says what the player does wrong. `Police` decides if it matters: seen by an officer, then caught. Only `record` is paid for; never charge for what nobody saw.
+- Prices in `sim/rules/law.ts` follow the law, so they are constants and not options.
+- Police cars are traffic cars with `police`. `duty` is who they are after (lights and siren follow it), `pulled` is a car they told to stop.
+- `sim/traffic/pursuit.ts` finds the way. U-turns use pieces of a lane (`Lane.whole` is the real one): compare lanes by `whole` when it is there.
 
 ## Highway
 

@@ -220,7 +220,7 @@ const createBridge = ({ deck }: Highway): Mesh[] => {
     2,
   );
   const material = new MeshStandardMaterial({
-    map: speckledTexture([158, 156, 150], 22),
+    map: speckledTexture([158, 156, 150], 12),
     roughness: 0.95,
   });
   // They stand in the wall between both directions of the ring
@@ -248,7 +248,7 @@ export const createRoads = (highway: Highway): Group => {
     );
     paintSection(paint, section);
   }
-  const map = speckledTexture([66, 68, 72], 28);
+  const map = speckledTexture([66, 68, 72], 10);
   const asphalt = (layer: number) =>
     above(new MeshStandardMaterial({ map, roughness: 0.93 }), layer);
   const white = new MeshStandardMaterial({ color: 0xe6e6e2, roughness: 0.7 });

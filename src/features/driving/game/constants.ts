@@ -23,6 +23,7 @@ export const IDLE_TELEMETRY: Telemetry = {
   arrows: { left: false, right: false },
   notice: undefined,
   tooFast: false,
+  police: undefined,
   inside: false,
   lateralG: 0,
   forwardG: 0,

@@ -11,6 +11,7 @@
     "mirrors": true,
     "turnSignals": true,
     "traffic": true,
+    "police": true,
     "pedestrians": true,
     "sound": true
   },
