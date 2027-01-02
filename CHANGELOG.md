@@ -1,42 +1,42 @@
 # Changelog
 
-## 0.4.0 - Unreleased
+## 0.4.0 - 2027-01-02
 
 ### Features
 
-- Road rules and police. Patrol cars that see you break a rule chase you with lights and siren. Stop and it is written down, or get out of their sight and pay nothing
-- They also stop reckless drivers, who drive better for a while
-- You meet the police now and then wherever you drive: after a while without them, a patrol car comes from a street nearby
-- End of the drive, in the pause menu: time, distance, top speed, and the fines and licence points you were caught for
-- Each speed has a name, from very slow to elite hypercar, on the dashboard and at the end of the drive
-- `game-config.json`: sections `rules` and `police`. `car-flags.json`: switch `police`
-- Highway, joined to the city without loading: a ring around it, and a straight of 3 km at 120 with a place to turn around. Ramps, a bridge, guard rails, blue signs and trees
-- Cars drive in and out of the city, get on the highway by the ramps, keep right, pass on the left and make room for others
-- `game-config.json`: section `highway`
-- Drivers of four levels: rookies with an L on the car, normal, skilled and reckless. `game-config.json` sets how many there are of each, and their habits
-- Other drivers are not perfect: rookies wander in their lane and turn wide, reckless drivers cut corners
-- Cars change lane on avenues to overtake
-- Sound, made by code without audio files: engine, tires that roll and squeal, wind, turn signals and hits
-- Other cars are heard where they are, and change pitch as they pass
-- From the driver's seat the car keeps part of the noise out
-- Key M and a button to turn the sound off. The choice is remembered
-- `game-config.json`: section `sound`, with the volume of each thing
+- Road rules and police. Patrol cars that see you break a rule chase you with lights and siren. Stop and it is written down, or get out of their sight and pay nothing (`f66d80f`)
+- They also stop reckless drivers, who drive better for a while (`f66d80f`)
+- You meet the police now and then wherever you drive: after a while without them, a patrol car comes from a street nearby (`8d7eecc`)
+- End of the drive, in the pause menu: time, distance, top speed, and the fines and licence points you were caught for (`f66d80f`)
+- Each speed has a name, from very slow to elite hypercar, on the dashboard and at the end of the drive (`f66d80f`)
+- `game-config.json`: sections `rules` and `police`. `car-flags.json`: switch `police` (`f66d80f`)
+- Highway, joined to the city without loading: a ring around it, and a straight of 3 km at 120 with a place to turn around. Ramps, a bridge, guard rails, blue signs and trees (`0173ef3`)
+- Cars drive in and out of the city, get on the highway by the ramps, keep right, pass on the left and make room for others (`0173ef3`)
+- `game-config.json`: section `highway` (`0173ef3`)
+- Drivers of four levels: rookies with an L on the car, normal, skilled and reckless. `game-config.json` sets how many there are of each, and their habits (`1ad86cb`)
+- Other drivers are not perfect: rookies wander in their lane and turn wide, reckless drivers cut corners (`7e55c5c`)
+- Cars change lane on avenues to overtake (`1ad86cb`)
+- Sound, made by code without audio files: engine, tires that roll and squeal, wind, turn signals and hits (`d2f3ada`)
+- Other cars are heard where they are, and change pitch as they pass (`d2f3ada`)
+- From the driver's seat the car keeps part of the noise out (`d2f3ada`)
+- Key M and a button to turn the sound off. The choice is remembered (`d2f3ada`)
+- `game-config.json`: section `sound`, with the volume of each thing (`d2f3ada`)
 
 ### Performance
 
-- Everything that stands still is a few solids for the physics engine: a step of an empty city takes a ninth of the time
-- Mirrors show up to 600 m and leave out signs and other small things, so each one costs about half on the highway. `mirrorDistance` in `game-config.json` changes it
+- Everything that stands still is a few solids for the physics engine: a step of an empty city takes a ninth of the time (`0173ef3`)
+- Mirrors show up to 600 m and leave out signs and other small things, so each one costs about half on the highway. `mirrorDistance` in `game-config.json` changes it (`7e55c5c`)
 
 ### Fixes
 
-- Tires, wind and passing cars no longer cover the engine on the highway, and changing from the driver's seat to the far view is less of a jump
-- Asphalt and grass have less grain, which turned into visible noise at speed
-- Speed limit signs of the highway no longer cover each other where a ramp joins
-- Drivers who wait to turn left go at amber, once the others stop, instead of waiting for several lights
-- Both mirrors are drawn in every picture. They took turns, so each one moved at half the speed
-- The steering wheel on the dashboard turns smoothly, without jumps
-- Drivers brake for a car that is moving into their lane before it is in front of them
-- Cars that change lane where the road is slanted no longer skip forward
+- Tires, wind and passing cars no longer cover the engine on the highway, and changing from the driver's seat to the far view is less of a jump (`f66d80f`)
+- Asphalt and grass have less grain, which turned into visible noise at speed (`f66d80f`)
+- Speed limit signs of the highway no longer cover each other where a ramp joins (`f66d80f`)
+- Drivers who wait to turn left go at amber, once the others stop, instead of waiting for several lights (`0173ef3`)
+- Both mirrors are drawn in every picture. They took turns, so each one moved at half the speed (`7e55c5c`)
+- The steering wheel on the dashboard turns smoothly, without jumps (`7e55c5c`)
+- Drivers brake for a car that is moving into their lane before it is in front of them (`7e55c5c`)
+- Cars that change lane where the road is slanted no longer skip forward (`7e55c5c`)
 
 ## 0.3.0 - 2027-01-01
 
