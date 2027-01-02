@@ -15,6 +15,8 @@ type PauseDialogProps = {
   place: PlaceId;
   onPlaceChange: (place: PlaceId) => void;
   onResume: () => void;
+  /** Ends the drive, and shows how it went */
+  onFinish: () => void;
 };
 
 /** Welcome and pause screen with the controls */
@@ -24,6 +26,7 @@ function PauseDialog({
   place,
   onPlaceChange,
   onResume,
+  onFinish,
 }: PauseDialogProps) {
   const { t, i18n } = useTranslation();
 
@@ -76,9 +79,16 @@ function PauseDialog({
               </Button>
             ))}
           </div>
-          <Button color="primary" variant="submit" onClick={onResume}>
-            {t(first ? "_pages:pause.drive" : "_pages:pause.resume")}
-          </Button>
+          <div className="pause-choices">
+            {first ? null : (
+              <Button variant="outlined" onClick={onFinish}>
+                {t("_pages:pause.finish")}
+              </Button>
+            )}
+            <Button color="primary" variant="submit" onClick={onResume}>
+              {t(first ? "_pages:pause.drive" : "_pages:pause.resume")}
+            </Button>
+          </div>
         </div>
       </div>
     </Dialog>

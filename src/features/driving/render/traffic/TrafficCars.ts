@@ -7,6 +7,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  PlaneGeometry,
   Quaternion,
   Vector3,
   type BufferGeometry,
@@ -15,7 +16,9 @@ import {
 
 import {
   CAR_COLORS,
+  DriverLevel,
   MASS_HEIGHT,
+  POLICE_COLOR,
   WHEEL_RADIUS,
   WHEEL_WIDTH,
   WHEELBASE,
@@ -25,6 +28,8 @@ import {
 import { BODY_SHIFT, CarModel } from "../car";
 import { CulledInstances, sortVisible, type Visibility } from "../visibility";
 import { merge } from "./merge";
+import { PoliceParts } from "./PoliceParts";
+import { learnerTexture } from "./textures";
 
 const WHEEL_X = 0.76;
 const WHEELS = [
@@ -39,6 +44,9 @@ const LAMPS = {
   brake: [0x4a0a0d, 0xff2d22],
   signal: [0x5c3410, 0xffa21c],
 } as const;
+
+/** Just behind the bodywork, from the middle of the car (m) */
+const LEARNER_Z = -2.08;
 
 /** Sphere around a car, from the ground below its middle (m) */
 const RADIUS = 2.4;
@@ -61,6 +69,11 @@ export class TrafficCars {
   private readonly lamps: Record<"brake" | "left" | "right", CulledInstances>;
   private readonly wheels: CulledInstances[];
   private readonly painted: CulledInstances;
+  /** L on the cars of new drivers */
+  private readonly learners: CulledInstances;
+
+  private readonly police: PoliceParts;
+  private clock = 0;
 
   private readonly matrix = new Matrix4();
   private readonly tilted = new Matrix4();
@@ -107,7 +120,21 @@ export class TrafficCars {
     for (const material of shapes.keys()) add(material);
 
     this.wheels = this.createWheels(cars.length);
-    this.root.add(...this.bodies, ...this.wheels);
+    this.learners = new CulledInstances(
+      // On the tailgate, left of the number plate
+      new PlaneGeometry(0.2, 0.25)
+        .rotateY(Math.PI)
+        .translate(0.39, 0.64, LEARNER_Z),
+      new MeshStandardMaterial({ map: learnerTexture(), roughness: 0.6 }),
+      cars.length,
+    );
+    this.police = new PoliceParts(cars.length);
+    this.root.add(
+      ...this.bodies,
+      ...this.wheels,
+      this.learners,
+      this.police.root,
+    );
     // Before the first draw, or the shaders would not know about colors
     cars.forEach((car, slot) => this.colorize(car, slot));
   }
@@ -117,13 +144,17 @@ export class TrafficCars {
    * @param blend - progress between the last two physics steps, 0 to 1
    * @param visibility - what this frame can show
    * @param distance - farther than this they are not drawn (m)
+   * @param elapsed - frame time (s)
    */
   update(
     cars: readonly TrafficCar[],
     blend: number,
     visibility: Visibility,
     distance: number,
+    elapsed: number,
   ): void {
+    this.clock += elapsed;
+    this.police.begin();
     const { items, shadows } = sortVisible(
       cars.length,
       visibility,
@@ -131,6 +162,7 @@ export class TrafficCars {
       () => RADIUS,
       distance,
     );
+    let learners = 0;
     items.forEach((item, slot) => {
       const car = cars[item];
       const { pose, steerAngle, wheelRotation, sway } = car;
@@ -143,6 +175,19 @@ export class TrafficCars {
         .multiply(this.part.makeTranslation(0, -TILT_HEIGHT, 0))
         .premultiply(this.matrix);
       for (const body of this.bodies) body.setMatrixAt(slot, this.tilted);
+      if (car.driver.level === DriverLevel.Rookie) {
+        this.learners.setMatrixAt(learners, this.tilted);
+        learners += 1;
+      }
+      if (car.police)
+        this.police.add(
+          this.tilted,
+          this.color,
+          car.duty !== undefined,
+          // Not all at the same time
+          this.clock + item * 0.37,
+          slot < shadows,
+        );
       WHEELS.forEach(([x, z], wheel) => {
         this.rotation.setFromAxisAngle(UP, z > 0 ? steerAngle : 0);
         this.part
@@ -160,19 +205,27 @@ export class TrafficCars {
       });
       this.colorize(car, slot);
     });
+    this.learners.show(learners, 0);
+    this.police.show();
     for (const mesh of this.bodies) mesh.show(items.length, shadows);
     for (const mesh of this.wheels)
       mesh.show(items.length * WHEELS.length, shadows * WHEELS.length);
   }
 
   /** The copies of a car change place every frame, so its colors follow */
-  private colorize({ color, braking, lit }: TrafficCar, slot: number): void {
+  private colorize(
+    { color, braking, lit, police }: TrafficCar,
+    slot: number,
+  ): void {
     const paint = (
       mesh: CulledInstances,
       on: boolean,
       [dark, bright]: readonly [number, number],
     ) => mesh.setColorAt(slot, this.color.set(on ? bright : dark));
-    this.painted.setColorAt(slot, this.color.set(CAR_COLORS[color]));
+    this.painted.setColorAt(
+      slot,
+      this.color.set(police ? POLICE_COLOR : CAR_COLORS[color]),
+    );
     paint(this.lamps.brake, braking, LAMPS.brake);
     paint(this.lamps.left, lit.left, LAMPS.signal);
     paint(this.lamps.right, lit.right, LAMPS.signal);

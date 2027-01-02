@@ -4,6 +4,7 @@ import type {
   CarSetup,
   LitSides,
   PlaceId,
+  PoliceReport,
   SpeedNotice,
   TurnSignal,
 } from "@/features/driving/sim";
@@ -34,6 +35,8 @@ export type Telemetry = {
   notice: SpeedNotice | undefined;
   /** Above that speed */
   tooFast: boolean;
+  /** What the police are doing, where there are any */
+  police: PoliceReport | undefined;
   /** Driver's seat view, where the car has its own instruments */
   inside: boolean;
   lateralG: number;
@@ -47,6 +50,7 @@ export type Telemetry = {
 export type GameHandlers = {
   onPause: () => void;
   onToggleTuning: () => void;
+  onToggleSound: () => void;
 };
 
 export type GameOptions = GameHandlers & {

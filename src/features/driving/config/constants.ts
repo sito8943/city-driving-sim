@@ -1,3 +1,4 @@
+import { SOUND_OPTIONS, STOCK_SOUND } from "@/features/driving/audio";
 import {
   DASHBOARD_OPTIONS,
   STOCK_DASHBOARD,
@@ -21,6 +22,7 @@ export const CONFIG_OPTIONS = {
   camera: CAMERA_OPTIONS,
   controls: CONTROL_OPTIONS,
   dashboard: DASHBOARD_OPTIONS,
+  sound: SOUND_OPTIONS,
   ...SIM_OPTIONS,
 } as const;
 
@@ -29,5 +31,6 @@ export const STOCK_CONFIG: Readonly<GameConfig> = {
   camera: STOCK_CAMERA,
   controls: STOCK_CONTROLS,
   dashboard: STOCK_DASHBOARD,
+  sound: STOCK_SOUND,
   ...STOCK_SIM,
 };

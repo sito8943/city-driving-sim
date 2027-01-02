@@ -1,14 +1,19 @@
 import type RAPIER from "@dimforge/rapier3d-compat";
 
 import { City } from "@/features/driving/sim/city";
-import type { DrivingPlace } from "@/features/driving/sim/place";
+import { Police, type DriveSummary } from "@/features/driving/sim/police";
+import type { DrivingPlace, Solid } from "@/features/driving/sim/place";
 import {
   createPose,
   follow,
   type TrackedPose,
 } from "@/features/driving/sim/pose";
 import { CONE } from "@/features/driving/sim/track";
-import { QUIET_SIM, type SimOptions } from "@/features/driving/sim/options";
+import {
+  QUIET_SIM,
+  SIM_OPTIONS,
+  type SimOptions,
+} from "@/features/driving/sim/options";
 import { createSurfaceLookup } from "@/features/driving/sim/surface";
 import { Traffic } from "@/features/driving/sim/traffic";
 import { TurnSignals } from "@/features/driving/sim/turnSignals";
@@ -29,6 +34,8 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
   readonly conePoses: TrackedPose[];
   /** Only in the city */
   readonly traffic: Traffic | undefined;
+  /** Only in the city */
+  readonly police: Police | undefined;
   /** Progress between the last two physics steps, 0 to 1 */
   blend = 0;
 
@@ -37,6 +44,8 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
   private readonly world: RAPIER.World;
   private readonly coneBodies: RAPIER.RigidBody[];
   private pending = 0;
+  /** Since the drive began */
+  private readonly trip = { seconds: 0, meters: 0, topKmh: 0 };
 
   /**
    * @param rapier - initialized Rapier module (`await RAPIER.init()` first)
@@ -78,6 +87,15 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
             this.options,
           )
         : undefined;
+    this.police =
+      place instanceof City && this.traffic
+        ? new Police(
+            place,
+            this.traffic,
+            this.options.police,
+            this.options.rules,
+          )
+        : undefined;
     // Ray casts only see colliders after one world step
     this.world.step();
     this.reset();
@@ -88,18 +106,37 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
    * @param options - replaces all the values of before
    */
   configure(options: Readonly<SimOptions>): void {
-    Object.assign(this.options.car, options.car);
-    Object.assign(this.options.surfaces, options.surfaces);
-    Object.assign(this.options.turnSignals, options.turnSignals);
-    Object.assign(this.options.trafficLights, options.trafficLights);
-    Object.assign(this.options.traffic, options.traffic);
-    Object.assign(this.options.pedestrians, options.pedestrians);
+    for (const name of Object.keys(SIM_OPTIONS) as Array<keyof SimOptions>)
+      Object.assign(this.options[name], options[name]);
     this.vehicle.refit();
     this.traffic?.fill();
   }
 
-  /** Car back to the start and cones back in place */
+  /** What happened since the drive began */
+  get summary(): DriveSummary {
+    return {
+      ...this.trip,
+      deeds: [...(this.police?.record ?? [])],
+      unseen: this.police?.unseen ?? 0,
+    };
+  }
+
+  /** Ends the drive. The police catch whoever they were after */
+  finish(): DriveSummary {
+    this.police?.surrender();
+    return this.summary;
+  }
+
+  /** From the start, with nothing to pay */
+  startOver(): void {
+    this.reset();
+    this.police?.reset();
+    Object.assign(this.trip, { seconds: 0, meters: 0, topKmh: 0 });
+  }
+
+  /** Car back to the start and cones back in place. The drive goes on */
   reset(): void {
+    this.police?.surrender();
     this.vehicle.reset(this.place.spawn);
     this.signals.off();
     this.traffic?.makeRoom(this.place.spawn.position);
@@ -141,6 +178,11 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
     this.traffic?.drive(STEP);
     this.world.step();
     this.traffic?.settle();
+    this.police?.step(STEP);
+    this.trip.seconds += STEP;
+    const speed = Math.abs(this.vehicle.forwardSpeed);
+    this.trip.meters += speed * STEP;
+    this.trip.topKmh = Math.max(this.trip.topKmh, speed * 3.6);
     const { body, forwardSpeed, steerAngle } = this.vehicle;
     this.signals.advance(STEP, {
       yawRate: body.angvel().y,
@@ -162,31 +204,64 @@ export class DrivingSim<P extends DrivingPlace = DrivingPlace> {
   }
 
   private buildGround(rapier: typeof RAPIER): void {
+    const reach = this.place.groundReach;
     this.world.createCollider(
-      rapier.ColliderDesc.cuboid(600, 1, 600)
+      rapier.ColliderDesc.cuboid(reach, 1, reach)
         .setTranslation(0, -1, 0)
         .setFriction(0.7),
     );
-    for (const corners of this.place.hulls) {
-      const hull = rapier.ColliderDesc.convexHull(corners);
-      if (!hull) throw new Error("Hull corners are not a valid solid");
-      this.world.createCollider(hull);
-    }
+    const still = { x: 0, y: 0, z: 0, w: 1 };
+    this.createCompound(
+      rapier,
+      this.place.hulls.map((corners) => {
+        const hull = rapier.ColliderDesc.convexHull(corners);
+        if (!hull) throw new Error("Hull corners are not a valid solid");
+        return { shape: hull.shape, position: still, rotation: still };
+      }),
+    );
+    const materials = new Map<string, Solid[]>();
     for (const solid of this.place.solids) {
-      const [width, height, length] = solid.size;
-      this.world.createCollider(
-        rapier.ColliderDesc.cuboid(width / 2, height / 2, length / 2)
-          .setTranslation(solid.x, solid.y, solid.z)
-          .setRotation({
-            x: 0,
-            y: Math.sin(solid.yaw / 2),
-            z: 0,
-            w: Math.cos(solid.yaw / 2),
-          })
-          .setFriction(solid.friction)
-          .setRestitution(solid.restitution),
+      const material = `${solid.friction} ${solid.restitution}`;
+      const same = materials.get(material) ?? [];
+      same.push(solid);
+      materials.set(material, same);
+    }
+    for (const solids of materials.values()) {
+      const [{ friction, restitution }] = solids;
+      this.createCompound(
+        rapier,
+        solids.map(({ x, y, z, yaw, size: [width, height, length] }) => ({
+          shape: new rapier.Cuboid(width / 2, height / 2, length / 2),
+          position: { x, y, z },
+          rotation: { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) },
+        })),
+        friction,
+        restitution,
       );
     }
+  }
+
+  /** The engine looks at every collider in each step: thousands cost too much */
+  private createCompound(
+    rapier: typeof RAPIER,
+    parts: ReadonlyArray<{
+      shape: RAPIER.Shape;
+      position: RAPIER.Vector;
+      rotation: RAPIER.Rotation;
+    }>,
+    friction = 0.5,
+    restitution = 0,
+  ): void {
+    if (parts.length === 0) return;
+    this.world.createCollider(
+      rapier.ColliderDesc.compound(
+        parts.map(({ shape }) => shape),
+        parts.map(({ position }) => position),
+        parts.map(({ rotation }) => rotation),
+      )
+        .setFriction(friction)
+        .setRestitution(restitution),
+    );
   }
 
   private createCone(rapier: typeof RAPIER): RAPIER.RigidBody {

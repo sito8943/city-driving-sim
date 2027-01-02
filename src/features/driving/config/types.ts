@@ -1,3 +1,4 @@
+import type { SoundOptions } from "@/features/driving/audio";
 import type { DashboardOptions } from "@/features/driving/game/options";
 import type { ControlOptions } from "@/features/driving/input";
 import type { CameraOptions, GraphicsOptions } from "@/features/driving/render";
@@ -9,4 +10,5 @@ export type GameConfig = SimOptions & {
   camera: CameraOptions;
   controls: ControlOptions;
   dashboard: DashboardOptions;
+  sound: SoundOptions;
 };

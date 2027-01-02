@@ -7,6 +7,7 @@ export const DriverCommand = {
   SignalLeft: "signalLeft",
   SignalRight: "signalRight",
   Hazard: "hazard",
+  Sound: "sound",
   Pause: "pause",
 } as const;
 

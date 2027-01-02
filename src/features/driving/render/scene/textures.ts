@@ -26,7 +26,8 @@ export const draw = (
 /**
  * Speckled ground texture
  * @param base - RGB of the surface
- * @param spread - how far each speck strays from the base color
+ * @param spread - how far each speck strays from the base color. Keep it low
+ *   on roads: at speed, specks turn into noise that boils
  * @returns a texture that repeats
  */
 export const speckledTexture = (

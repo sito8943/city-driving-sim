@@ -61,7 +61,7 @@ const slab = ({ minX, maxX, minZ, maxZ }: Rect, y: number): BufferGeometry => {
 const createRoads = (track: Track): Group => {
   const group = new Group();
   const asphalt = new MeshStandardMaterial({
-    map: speckledTexture([74, 76, 80], 34),
+    map: speckledTexture([74, 76, 80], 12),
     roughness: 0.93,
   });
   const paint = new MeshStandardMaterial({
@@ -217,7 +217,7 @@ const createTrees = (track: Track): Group => {
  */
 export const createEnvironment = (track: Track): Group => {
   const group = new Group();
-  const grass = speckledTexture([84, 112, 58], 40);
+  const grass = speckledTexture([84, 112, 58], 20);
   grass.repeat.set(260, 260);
   const ground = receive(
     new PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2),

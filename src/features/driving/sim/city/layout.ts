@@ -1,3 +1,4 @@
+import { GATE } from "@/features/driving/sim/highway";
 import { seededRandom } from "@/features/driving/sim/random";
 
 import {
@@ -21,6 +22,7 @@ import {
   type Building,
   type LimitSign,
   type NamePlate,
+  type Outline,
   type Post,
   type Street,
 } from "./types";
@@ -133,14 +135,17 @@ export const createApproaches = (): Approach[] =>
         { axis: "x", sign: -1, from: COLUMNS[i + 1], to: COLUMNS[i - 1] },
       ] as const;
       return ways.flatMap(({ axis, sign, from, to }): Approach[] => {
-        // No street on that side: nobody comes from there
-        if (!(from as Street | undefined)) return [];
         const heading = axis === "z" ? { x: 0, z: sign } : { x: sign, z: 0 };
         const street = axis === "z" ? column : row;
         const across = axis === "z" ? row : column;
         const [crossing, index] = axis === "z" ? [COLUMNS, i] : [ROWS, j];
         // Left of the heading is (z, -x): towards +X going +Z, -Z going +X
         const toLeft = axis === "z" ? sign : -sign;
+        // Avenues go on outside the city, to the highway
+        const leaves = street.lanes > 1;
+        // No street on that side: nobody comes from there
+        if (!(from as Street | undefined) && !leaves) return [];
+        const goesOn = (to as Street | undefined) !== undefined || leaves;
         const corner = across.half + CORNER_RADIUS;
         const back = corner + CROSSING.length + CROSSING.gap;
         const side = street.half + POST_INSET;
@@ -150,16 +155,11 @@ export const createApproaches = (): Approach[] =>
             junction: { column: i, row: j },
             heading,
             street,
-            control: controlOf(
-              i,
-              j,
-              axis,
-              (to as Street | undefined) !== undefined,
-            ),
+            control: controlOf(i, j, axis, goesOn),
             exits: {
-              left: index + toLeft in crossing,
-              ahead: (to as Street | undefined) !== undefined,
-              right: index - toLeft in crossing,
+              left: index + toLeft in crossing || across.lanes > 1,
+              ahead: goesOn,
+              right: index - toLeft in crossing || across.lanes > 1,
             },
             stop: {
               x: column.at - heading.x * back,
@@ -176,6 +176,86 @@ export const createApproaches = (): Approach[] =>
       });
     }),
   );
+
+/**
+ * Sidewalks around the city, open where the avenues leave
+ * @returns outlines without dents, [x, z] points in order
+ */
+export const createOuterSidewalks = (): Outline[] => {
+  const { minX, maxX, minZ, maxZ } = CITY;
+  const width = SIDEWALK_WIDTH;
+  const sides = [
+    { x: 1, z: 0, edge: maxX, from: minZ, to: maxZ },
+    { x: -1, z: 0, edge: -minX, from: minZ, to: maxZ },
+    { x: 0, z: 1, edge: maxZ, from: minX - width, to: maxX + width },
+    { x: 0, z: -1, edge: -minZ, from: minX - width, to: maxX + width },
+  ];
+  return sides.flatMap(({ x, z, edge, from, to }) => {
+    const streets = x === 0 ? COLUMNS : ROWS;
+    const gate = streets.find(({ lanes }) => lanes > 1);
+    if (!gate) throw new Error("No avenue leaves the city");
+    // `out` is measured from the edge of the city, `along` is a coordinate
+    const place = (out: number, along: number): [number, number] =>
+      x === 0 ? [along, z * (edge + out)] : [x * (edge + out), along];
+    const box = (out: readonly [number, number], a: number, b: number) => [
+      place(out[0], a),
+      place(out[1], a),
+      place(out[1], b),
+      place(out[0], b),
+    ];
+    return ([1, -1] as const).flatMap((side): Outline[] => {
+      const kerb = gate.at + side * gate.half;
+      const corner = kerb + side * CORNER_RADIUS;
+      const round = Array.from({ length: 7 }, (_, step) => {
+        const angle = ((step / 6) * Math.PI) / 2;
+        return place(
+          CORNER_RADIUS * (1 - Math.cos(angle)),
+          corner - side * CORNER_RADIUS * Math.sin(angle),
+        );
+      });
+      return [
+        box([0, width], corner, side > 0 ? to : from),
+        [...round, place(CORNER_RADIUS, corner)],
+        box([CORNER_RADIUS, GATE.start], kerb, kerb + side * width),
+      ];
+    });
+  });
+};
+
+/** From one corner of a street to the other (m) */
+const cornersOf = ({ at, half }: Street) =>
+  [at - half - CORNER_RADIUS, at + half + CORNER_RADIUS] as const;
+
+/** Asphalt between the round corners where the avenues leave the city */
+export const createGateAreas = (): Area[] => {
+  const column = COLUMNS.find(({ lanes }) => lanes > 1);
+  const row = ROWS.find(({ lanes }) => lanes > 1);
+  if (!column || !row) throw new Error("No avenue leaves the city");
+  const [minX, maxX] = cornersOf(column);
+  const [minZ, maxZ] = cornersOf(row);
+  return [
+    { minX: CITY.maxX, maxX: CITY.maxX + CORNER_RADIUS, minZ, maxZ },
+    { minX: CITY.minX - CORNER_RADIUS, maxX: CITY.minX, minZ, maxZ },
+    { minX, maxX, minZ: CITY.maxZ, maxZ: CITY.maxZ + CORNER_RADIUS },
+    { minX, maxX, minZ: CITY.minZ - CORNER_RADIUS, maxZ: CITY.minZ },
+  ];
+};
+
+/** @returns whether a point is inside an outline without dents */
+export const insideOutline = (
+  outline: Outline,
+  x: number,
+  z: number,
+): boolean => {
+  let sign = 0;
+  return outline.every(([ax, az], index) => {
+    const [bx, bz] = outline[(index + 1) % outline.length];
+    const side = Math.sign((bx - ax) * (z - az) - (bz - az) * (x - ax));
+    if (side === 0) return true;
+    if (sign === 0) sign = side;
+    return side === sign;
+  });
+};
 
 /** The limit is repeated after every junction with traffic lights */
 export const createLimitSigns = (

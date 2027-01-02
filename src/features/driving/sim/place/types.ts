@@ -36,6 +36,8 @@ export interface DrivingPlace {
   readonly spawn: { position: Vector3; rotation: Quaternion };
   /** What the ground is made of */
   readonly surfaceAt: (x: number, z: number) => SurfaceKind;
+  /** Half the side of the square of ground (m) */
+  readonly groundReach: number;
   readonly solids: readonly Solid[];
   /** Corners [x, y, z, ...] of solids with flat sides and no dents */
   readonly hulls: readonly Float32Array[];

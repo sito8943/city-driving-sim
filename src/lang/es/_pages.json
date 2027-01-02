@@ -20,7 +20,8 @@
     "places": {
       "city": "Ciudad",
       "track": "Pista de pruebas"
-    }
+    },
+    "finish": "Terminar"
   },
   "controls": {
     "throttle": "Acelerador",
@@ -32,6 +33,7 @@
     "signals": "Intermitente izquierdo / derecho",
     "hazard": "Luces de emergencia",
     "camera": "Cambiar cámara",
+    "sound": "Activar / quitar sonido",
     "tuning": "Ajustes del coche",
     "reset": "Volver a la salida",
     "pause": "Pausa"
@@ -101,6 +103,54 @@
         "label": "Reparto de freno delantero",
         "hint": "Más bajo: la trasera puede bloquear y deslizar."
       }
+    }
+  },
+  "speeds": {
+    "verySlow": "Muy lenta",
+    "slow": "Lenta (urbana)",
+    "moderate": "Moderada",
+    "high": "Alta (autopista)",
+    "veryHigh": "Muy alta",
+    "sporty": "Deportiva",
+    "extreme": "Extremadamente alta",
+    "supercar": "Superdeportivos",
+    "hypercar": "Hiperdeportivos de élite"
+  },
+  "police": {
+    "chase": "¡Policía!",
+    "pullOver": "Apártate y para",
+    "losing": "No te ven",
+    "caught": "Te ha parado la policía",
+    "caughtHint_one": "Una infracción apuntada. Pagas al terminar el viaje",
+    "caughtHint_other": "{{count}} infracciones apuntadas. Pagas al terminar el viaje",
+    "escaped": "Los has despistado",
+    "escapedHint_one": "Una infracción que nadie te multará",
+    "escapedHint_other": "{{count}} infracciones que nadie te multará"
+  },
+  "report": {
+    "title": "Fin del viaje",
+    "time": "Tiempo",
+    "distance": "Distancia",
+    "topSpeed": "Velocidad máxima",
+    "caughtFor": "Te pillaron por",
+    "points": "Puntos",
+    "fine": "Multa",
+    "total": "Total",
+    "clean": "Nada que pagar. La policía no te pilló.",
+    "licence": "Conservas {{left}} de los {{all}} puntos del carné.",
+    "licenceLost": "Sin puntos: pierdes el carné de conducir.",
+    "unseen_one": "Otra infracción quedó sin castigo.",
+    "unseen_other": "Otras {{count}} infracciones quedaron sin castigo.",
+    "again": "Otro viaje",
+    "offenses": {
+      "speeding": "{{speed}} km/h donde el límite es {{limit}}",
+      "redLight": "Saltarse un semáforo en rojo",
+      "stopSign": "No parar en un stop",
+      "wrongWay": "Ir por el lado contrario",
+      "sidewalk": "Conducir por la acera",
+      "crash": "Chocar con otro coche",
+      "person": "Atropellar a una persona",
+      "flight": "Huir de la policía"
     }
   }
 }

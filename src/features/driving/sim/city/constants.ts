@@ -9,10 +9,13 @@ const street = (at: number, name: string): Street => ({
   limitKmh: 30,
 });
 
+/** Half the width of an avenue, kerb to kerb (m) */
+export const AVENUE_HALF = 7.25;
+
 const avenue = (at: number, name: string): Street => ({
   name,
   at,
-  half: 7.25,
+  half: AVENUE_HALF,
   lanes: 2,
   limitKmh: 50,
 });

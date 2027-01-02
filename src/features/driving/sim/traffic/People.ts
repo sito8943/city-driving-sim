@@ -40,6 +40,8 @@ export class People {
   private readonly cars: readonly RoadUser[];
   private readonly going: boolean[] = [];
   private steps = 0;
+  /** People the player has run over, until somebody asks */
+  struck = 0;
 
   constructor(
     options: Readonly<PeopleOptions>,
@@ -218,6 +220,7 @@ export class People {
     }
     if (speed > WALKER.crawling) {
       walker.knockDown(velocity);
+      this.struck += 1;
       return;
     }
     const { left } = toCar(player, walker);

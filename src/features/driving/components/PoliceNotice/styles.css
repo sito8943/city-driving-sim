@@ -1,0 +1,63 @@
+@reference "@/styles/global.css";
+
+.police-notice {
+  @apply pointer-events-none absolute inset-x-0 top-4 flex justify-center px-4 sm:top-16;
+}
+
+.police-notice-box {
+  @apply flex flex-col items-center gap-1 rounded-2xl border-2 border-border px-5 py-3 text-center text-sm text-text;
+  background-color: color-mix(in srgb, var(--color-base) 86%, transparent);
+  backdrop-filter: blur(8px);
+  animation: police-notice-in 0.25s ease-out;
+}
+
+.police-notice-box strong {
+  @apply text-lg;
+}
+
+.police-notice-box.chase {
+  /* Blue of the lights, the same in every theme */
+  border-color: #2f62ff;
+  animation:
+    police-notice-in 0.25s ease-out,
+    police-notice-flash 0.9s ease-in-out infinite;
+}
+
+.police-notice-box.caught {
+  border-color: var(--color-secondary);
+}
+
+.police-notice-box.escaped {
+  border-color: var(--color-bg-success);
+}
+
+/* Empties while nobody sees the car */
+.police-notice-lost {
+  @apply mt-1 h-1 w-40 overflow-hidden rounded-xs bg-border;
+}
+
+.police-notice-lost > span {
+  @apply block h-full;
+  background-color: #2f62ff;
+  transform-origin: left;
+}
+
+@keyframes police-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes police-notice-flash {
+  50% {
+    box-shadow: 0 0 22px 4px #2f62ff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .police-notice-box,
+  .police-notice-box.chase {
+    animation: none;
+  }
+}

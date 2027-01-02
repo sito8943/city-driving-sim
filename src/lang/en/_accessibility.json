@@ -20,5 +20,6 @@
     "left": "Left turn signal on",
     "right": "Right turn signal on",
     "hazard": "Hazard lights on"
-  }
+  },
+  "newDrive": "Close and start a new drive"
 }

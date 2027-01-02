@@ -31,12 +31,20 @@ export const parseConfig = (
     camera: read("camera"),
     controls: read("controls"),
     dashboard: read("dashboard"),
+    sound: read("sound"),
     car: read("car"),
     surfaces: read("surfaces"),
     turnSignals: read("turnSignals"),
     trafficLights: read("trafficLights"),
     traffic: read("traffic"),
+    highway: read("highway"),
+    rookies: read("rookies"),
+    normals: read("normals"),
+    skilled: read("skilled"),
+    reckless: read("reckless"),
     pedestrians: read("pedestrians"),
+    rules: read("rules"),
+    police: read("police"),
   };
   return { value, ignored };
 };

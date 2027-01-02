@@ -5,7 +5,7 @@
 }
 
 .pause-controls > div {
-  @apply flex items-center justify-between gap-4 border-b border-border py-1.5;
+  @apply flex items-center justify-between gap-4 border-b border-border py-1;
 }
 
 .pause-controls kbd {
@@ -18,6 +18,10 @@
 
 .pause-actions {
   @apply flex items-center justify-between gap-4;
+}
+
+.pause-choices {
+  @apply flex flex-wrap justify-end gap-2;
 }
 
 .pause-languages {

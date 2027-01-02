@@ -20,5 +20,6 @@
     "left": "Intermitente izquierdo encendido",
     "right": "Intermitente derecho encendido",
     "hazard": "Luces de emergencia encendidas"
-  }
+  },
+  "newDrive": "Cerrar y empezar otro viaje"
 }

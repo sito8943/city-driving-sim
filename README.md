@@ -21,6 +21,7 @@ Needs Node 22 and a browser with WebGL 2. There are no environment variables.
 | Handbrake           | Space                      | A                      |
 | Gear down / up      | Q / E                      | LB / RB                |
 | Camera              | C                          | Y                      |
+| Sound on / off      | M                          |                        |
 | Back to start       | R                          | View / Select          |
 | Car setup           | T                          |                        |
 | Pause               | Esc                        | Menu / Start           |
@@ -45,44 +46,108 @@ Edit `public/car-flags.json` while driving and save: the car changes within a se
 | `mirrors`                             | Live mirrors in the driver's seat view                    |
 | `turnSignals`                         | Turn signals and hazard lights                            |
 | `traffic`, `pedestrians`              | Other cars, and people on the sidewalks                   |
+| `police`                              | Police cars that go after who breaks the rules            |
 | `signAlert`                           | Advised speed on the dashboard                            |
+| `sound`                               | Everything that is heard                                  |
 
 Wrong names or values are ignored and listed in the browser console.
 
 ### Everything else: `game-config.json`
 
-`public/game-config.json` holds the 108 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
+`public/game-config.json` holds the 216 numbers behind the game, all at their stock value. Edit and save while driving: it changes live, without a reload.
 
-| Section         | What it controls                                   | Example                    |
-| --------------- | -------------------------------------------------- | -------------------------- |
-| `graphics`      | Sharpness, draw distances, shadows, sun, fog       | `"peopleDistance": 100`    |
-| `camera`        | Distance, height and opening of the views          | `"distance": 7`            |
-| `controls`      | Pedal speed, gamepad stick                         | `"stickDeadzone": 0.15`    |
-| `dashboard`     | Refresh rate, speed tolerance                      | `"speedTolerance": 5`      |
-| `car`           | Weight, springs, tires, brakes, engine, gears      | `"mass": 1800`             |
-| `surfaces`      | Grip and drag of asphalt, kerb, sidewalk and grass | `"asphaltGrip": 0.6` (wet) |
-| `turnSignals`   | Blink speed, when they cancel                      | `"blinkTime": 0.4`         |
-| `trafficLights` | Seconds of green, amber and all red                | `"green": 8`               |
-| `traffic`       | How many cars, and how people drive them           | `"cars": 80`               |
-| `pedestrians`   | How many people, and how they walk                 | `"people": 200`            |
+| Section                                     | What it controls                                              | Example                    |
+| ------------------------------------------- | ------------------------------------------------------------- | -------------------------- |
+| `graphics`                                  | Sharpness, draw distances, shadows, sun, fog                  | `"peopleDistance": 100`    |
+| `camera`                                    | Distance, height and opening of the views                     | `"distance": 7`            |
+| `controls`                                  | Pedal speed, gamepad stick                                    | `"stickDeadzone": 0.15`    |
+| `dashboard`                                 | Refresh rate, speed tolerance                                 | `"speedTolerance": 5`      |
+| `sound`                                     | Volume of each thing, how closed the cabin is                 | `"engine": 0.6`            |
+| `car`                                       | Weight, springs, tires, brakes, engine, gears                 | `"mass": 1800`             |
+| `surfaces`                                  | Grip and drag of asphalt, kerb, sidewalk and grass            | `"asphaltGrip": 0.6` (wet) |
+| `turnSignals`                               | Blink speed, when they cancel                                 | `"blinkTime": 0.4`         |
+| `trafficLights`                             | Seconds of green, amber and all red                           | `"green": 8`               |
+| `traffic`                                   | How many cars, and how people drive them                      | `"cars": 80`               |
+| `highway`                                   | Cars on the highway, where they appear, how many take an exit | `"cars": 60`               |
+| `rookies`, `normals`, `skilled`, `reckless` | How many drivers of each level (`share`), and how they drive  | `"share": 5`               |
+| `pedestrians`                               | How many people, and how they walk                            | `"people": 200`            |
+| `rules`                                     | When something counts as breaking a rule                      | `"speedMargin": 3`         |
+| `police`                                    | How many police cars, how far they see, how long they search  | `"cars": 12`               |
 
 Units, ranges and the meaning of every number are in the `options.ts` file of each part. Numbers out of range are moved to the closest limit.
 
 The picture loses sharpness on its own when a device cannot reach `targetFps`, and gets it back when it can. For a fixed sharpness, set `minPixelRatio` and `maxPixelRatio` to the same number.
+
+### Drivers
+
+| Level      | How they drive                                                                                                                                       |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rookies`  | Green L on the back. Slow, big gaps, late and hard braking, takes long to get going, often forgets to signal, wanders in its lane and turns too wide |
+| `normals`  | Keeps the limit and the distance, signals, overtakes now and then                                                                                    |
+| `skilled`  | Smooth, gets going at once, always signals, overtakes early, stays on its line                                                                       |
+| `reckless` | 35% over the limit, close behind you, goes on at amber, rolls over stop signs, seldom signals, cuts in, cuts corners                                 |
+
+`share` says how many there are of each, compared with the others. For a city of bad drivers, set it to 0 in all but `reckless`. `wander` and `turnWide` are in meters: how far they stray in the lane, and how wide they turn (negative cuts the corner). Most other numbers multiply the same number of `traffic`.
+
+## Rules and police
+
+Breaking a rule costs nothing by itself. It counts only if a police car sees it, and then stops you.
+
+| Moment                                                 | What happens                                                          |
+| ------------------------------------------------------ | --------------------------------------------------------------------- |
+| Nobody saw it                                          | Nothing. The report at the end only says how many went unpunished     |
+| A police car saw it                                    | Lights, siren and a chase. Pull over and stop, and it is written down |
+| You keep going                                         | Running away is one more offence, and other police cars join          |
+| They lose sight of you for 20 s                        | You got away, and pay nothing                                         |
+| You go back to the start, or end the drive, in a chase | You are caught                                                        |
+
+Rules: speed limits, red lights, stop signs, driving on the wrong side or on the sidewalk, and hitting cars or people. Houses block the view, and behind them police only see what is in their mirrors. They stop other reckless drivers too.
+
+Police cars are white with blue squares and blue lights. After 30 s without one in view (`meetTime`), a car near you, out of sight, takes over from the one farthest away.
+
+**Pause > End drive** shows time, distance, top speed, and the fines and licence points you were caught for. The amounts follow the Spanish traffic law (`sim/rules/law.ts`).
+
+### Names of speeds
+
+The dashboard and the report give each speed a name. They are a scale for every car: yours still goes only as fast as its engine lets it.
+
+| km/h       | Name           |
+| ---------- | -------------- |
+| 0 to 20    | Very slow      |
+| 20 to 50   | Slow (urban)   |
+| 50 to 90   | Moderate       |
+| 90 to 120  | High (highway) |
+| 120 to 160 | Very high      |
+| 160 to 200 | Sporty         |
+| 200 to 300 | Extremely high |
+| 300 to 400 | Supercar       |
+| Over 400   | Elite hypercar |
+
+## Highway
+
+Both avenues leave the city. Drive out on any of them, follow the blue signs, and there is no loading in between.
+
+| Road           | Where                                                                                  | Limit    |
+| -------------- | -------------------------------------------------------------------------------------- | -------- |
+| Ring (Ronda)   | Around the city, 2.9 km. All four exits of the city lead to it                         | 100      |
+| Straight (A-8) | East exit, over the bridge. 3 km without a bend, and a place to turn around at the end | 120      |
+| Ramps          | Between them and the city                                                              | 40 to 60 |
+
+Two lanes each way and a hard shoulder, with a wall in the middle. Other drivers keep right, pass on the left, and make room for those who get in. Cars far from you are moved to where you are, always out of sight.
 
 ## Roadmap
 
 1. Car and test track (done)
 2. Small city: blocks, traffic lights, signs (done)
 3. Traffic and pedestrians (done)
-4. Sound: engine, tires, wind, turn signals, other cars
-5. Drivers of different levels, mixed in traffic. How many of each is set in `game-config.json`
-   - Rookie: slow and unsure, big gaps, late and hard braking, forgets signals, takes long to go at a green light
-   - Normal: today's drivers
-   - Skilled: smooth, looks far ahead, keeps the flow
-   - Reckless: too fast, too close, jumps the amber light, cuts in
-6. Road rules and police. Breaking a rule costs nothing by itself: penalties come at the end, and only if the authorities caught you. They also go after reckless drivers
-7. Weather and night
-8. Steering wheel and pedals
+4. Sound: engine, tires, wind, turn signals, other cars (done)
+5. Drivers of different levels, mixed in traffic (done)
+6. Highway: a ring around the city and a long straight, with ramps, a bridge and traffic that overtakes (done)
+7. Road rules and police: penalties at the end of the drive, and only if they caught you. They also go after reckless drivers (done)
+8. Weather and night
+9. More vehicles in traffic: vans, trucks and semi-trucks. Longer, heavier and slower, with wide turns, and their own limits on the highway
+10. Buses: city buses with routes, bus stops where people get on and off, and bus lanes (a fine for driving in them)
+11. Two wheels: motorbikes, bicycles and bike lanes, with the distance to keep when passing them
+12. Steering wheel and pedals
 
 Backlog, not planned yet: missions (driving test, taxi, deliveries).

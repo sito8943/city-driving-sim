@@ -12,7 +12,19 @@ export type Street = {
   limitKmh: number;
 };
 
+/** Place on a street, as seen by somebody who drives along it */
+export type StreetSpot = {
+  street: Street;
+  /** From the middle of the street (m) */
+  right: number;
+  /** Where another street crosses */
+  junction: boolean;
+};
+
 export type Area = { minX: number; maxX: number; minZ: number; maxZ: number };
+
+/** Flat shape without dents: [x, z] points in order */
+export type Outline = ReadonlyArray<readonly [x: number, z: number]>;
 
 /** Ground between four streets, with a sidewalk around it */
 export type Block = Area & { park: boolean };

@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 
+import { speedClassOf } from "@/features/driving/speed";
+
 import { MAX_RPM, RADIUS, SWEEP } from "./constants";
 import { arcPath, gearLabel, polar } from "./utils";
 
@@ -49,6 +51,9 @@ function Gauge({ rpm, limiterRpm, speed, gear }: GaugeProps) {
       </text>
       <text className="gauge-unit" x={100} y={122}>
         km/h
+      </text>
+      <text className="gauge-class" x={100} y={140}>
+        {t(`_pages:speeds.${speedClassOf(speed)}`)}
       </text>
       <text className="gauge-gear" x={100} y={166}>
         {gearLabel(gear)}
