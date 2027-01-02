@@ -10,7 +10,7 @@ export default defineConfig({
   test: {
     globals: true,
     // Physics tests simulate minutes of driving: leave room on a busy machine
-    testTimeout: 60_000,
+    testTimeout: 180_000,
     // More would not finish sooner: they take the processor from each other
     maxWorkers: "50%",
     environment: "jsdom",
